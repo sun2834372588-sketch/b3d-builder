@@ -1,6 +1,7 @@
 # CHANGELOG · blender-3d-builder
 
 ## rules_version 2026-12-24.12  （硬表面积木 b3d_hardsurface + compare_reference mask_out）
+- 修：`references/playbook.md` 第 4 行「配套版本」仍写 2026-12-24.11 → 同步为 2026-12-24.12（selfcheck `_doc_version_info` 复验通过）
 - 新增自有 MIT `scripts/b3d_hardsurface.py`：`annulus / flange_ring / bolt_ring / collar_stack / hex_cap` 硬表面细节积木（法兰+均匀铆钉、径向/平面螺栓圈、环箍叠层、六角帽）；SKILL.md 硬表面约定与 playbook 新增使用说明
 - `scripts/fine/reference_compare.py`：边缘泛洪抠图后取最大连通域（去杂点）；新增 `mask_out=` 参数，输出 `<tag>_ref_mask.png` 供检查；返回字典新增 `mask_out`
 - 实测：HS 四调用生成 20 个 MESH 并渲染 hs_kit_test.png（310,612 B）；compare_reference 在带阴影 EEVEE 预览自比对上 IoU 0.6507、aspect_delta 0.2041 → fail（证实参考剪影受阴影影响，阈值仅适用于干净剪影）

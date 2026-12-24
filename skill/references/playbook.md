@@ -1,7 +1,7 @@
 # blender-3d-builder · 细节手册（playbook）
 
 > 主文件 `SKILL.md` 只留“必须做”的短清单；模板、命令、阈值、格式都在这里。
-> 配套版本：`rules_version: 2026-12-24.11`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
+> 配套版本：`rules_version: 2026-12-24.12`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
 
 ## 1. 状态卡模板（普通消息文本，直接按行发）
 
