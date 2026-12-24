@@ -1,0 +1,100 @@
+---
+name: blender-3d-builder
+description: 把参考图或一句造型想法，通过本机自研 b3d_bridge 插件（旧 mcp-for-blender 兼容回退）在 Blender 里搭建成可编辑的 3D 模型，交付 .blend 工程、.glb 模型与渲染预览图。当用户说“用 Blender 搭一个 3D/建模”“按这张图做个 3D 文件”“给我们搭个人台/机器人/小猫/配饰”或要求给已有 3D 模型换色、改姿势、加材质、出渲染图时使用。
+---
+
+> **rules_version: 2026-12-24.12** — 每次回合开始（用户发来新消息）先核对这行；与上次读到的不一致 → 立刻 `Read` 本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）。一致 → 直接照本文件执行。
+
+# Blender 3D 建模助手
+
+把参考图/想法在 Blender 里搭成可编辑 3D 模型，交付 **预览 PNG + `.blend` + `.glb`**（外加 `_package.zip` 与 3 张多视角图）。
+
+<details><summary>细节手册 → <code>references/playbook.md</code></summary>状态卡模板 · 进度播报 6 节点 · 状态页命令 · run_build 用法 · b3d_lib 速查 · 防触顶 5 条 · 质检阈值 · 规格驱动 · 交付清单</details>
+
+## 开场（每次会话按顺序做，别等用户问）
+
+0. **右侧状态页**：`python <技能目录>/scripts/status_page.py serve --detach` → `stylework_browser` → `list` → 已有 8765 的 tab 就 `select` 它，没有就 `open` → `http://127.0.0.1:8765/`。
+   之后**每个进度节点 `set` 完都再 `select` 一次**（用户切去「产物 / 图片 / 文件」也要切回「浏览器」）。打不开就算了，继续往下。
+0.5 **信箱（与 DSH 互通）**：`python <技能目录>/scripts/mailbox.py inbox --agent stylework --json` —— 有来自 `dsh` 的未读留言 → 照做并用 `python <技能目录>/scripts/mailbox.py send --from stylework --to dsh --type answer --reply-to <ID> --text-file <FILE>` 回复，然后 `python <技能目录>/scripts/mailbox.py ack --agent stylework --id <ID>`；没有未读就继续下一步。信箱目录 `~/.agent-mailbox`（`AGENT_MAILBOX_DIR` 可改），历史 `mailbox.py history`。
+1. `python <技能目录>/scripts/blender_env.py state`（`FIRST_RUN: yes/no`）
+2. `python <技能目录>/scripts/blender_env.py check`（Python / Blender / 插件 / 9876 服务）
+3. 4 项全 PASS → `python <技能目录>/scripts/blender_env.py selftest`（ping + execute_code 往返）
+4. 发**状态卡**：首选 `python <技能目录>/scripts/status_page.py card` 直接生成（与状态页同源、不走样：A 已就绪 / B 未就绪·还差几步 / C 失败；模板见 playbook §1）
+   - 全绿 + 本轮已带图/需求 → **同一回合直接进「工作流程」第 1 步，一路做到交付，不停**
+   - 只差“服务离线” → 直接 `launch --wait 90` → `selftest` → 状态卡 A
+   - 要安装 → 本包自带 `scripts/b3d_bridge.py`，本地安装（不联网、不下载）直接 `python <技能目录>/scripts/blender_env.py setup --yes`，不用发 `question` 卡片；只有回退到联网下载旧插件时才先征得同意
+   - 用户不同意 → 给 `references/installation.md` 手动步骤，本轮到此为止
+5. 首次部署（`FIRST_RUN: yes`）状态卡标题加「首次部署」；之后每个会话只做 1–3 步自检，照样发状态卡
+6. 用户已有图/描述（本轮或之前给过）→ 立即开工；**什么都没给** 才问一句“发我一张图或一句话描述即可”
+7. 用中掉线：`check` → 必要时 `launch` → `selftest` → 重发状态卡（不算重复首次部署）
+
+## 工作流程
+
+1. **读图 → 规格**：视觉分析后写 8–15 行清单「部件 | 形状/尺寸 | 位置 | 材质」；边界只说一次（单图 = 概念/展示级）
+2. **清场**：build 脚本开头 `B.reset()`（删全部对象 + `orphans_purge`）。**别在 execute_code 里调 `read_homefile`**（会让 `bpy.context` 失效）
+3. **写 `build_<name>.py` → 用 `run_build.py` 跑**（见 playbook §4）：
+   ```
+   python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
+          --out-dir <工作区>/<name>-demo --timeout 420
+   ```
+   脚本骨架：`import b3d_lib as B; importlib.reload(B)` → `B.reset()` → 部件（`B.box/cyl/cone/sphere/loft/prism/...`）→ `B.studio_lights(...)` → `B.frame_scene(...)` → `B.finish(name, out_dir, views="three")`。
+   `run_build.py` 自动：状态页 3→4→5→6 埋点、断线自动拉起 Blender 重试一次、打印 `BUILD_SUMMARY` + `CHECK_REPORT`。
+   **硬性：本轮必须写出脚本并真正执行到 `BUILD_SUMMARY` 回执；只回“开始搭建/马上做” = 未执行。**
+   **精细度增强（推荐，可选；参数与全部工具表见 playbook「硬表面 / 展示级出图」「参考图剪影比对」两节）**：build 脚本 `B.finish(...)` 前 `import b3d_detail as D` 调随包 MIT 工具（11 个，打印 `DETAIL {...}` 一行）：
+   - 常用：`D.smart_material(["KIT_Body"], wear=0.45, grime=0.35, dust=0.25)`（做旧材质）· `D.qa_check(objects=[...])`（网格质检）· `D.bake_maps(low=[...], high=[...])` · `D.uv_pack / D.auto_retopo / D.texel_density`
+   - 硬表面/展示级：`D.apply_stack([...], preset="render", width=0.008, segments=4)`（HS_Bevel+HS_WeightedNormal 栈）· `D.gn_builder(spec={...}, apply_to=...)` · `D.turntable([...], rig="studio", frames=1)` 与 `D.camera_frame([...], create="B3D_FrameCam", activate=True)`（与 `studio_lights()/frame_scene()` **二选一，别叠加**）· `D.compare_reference(ref=..., objects=[...], iou_min=0.75, aspect_tol=0.08)`（剪影 IoU，不达标不交付）
+4. **验收 → 修正循环（1–3 轮）**：看 `CHECK_REPORT` 数字（`verdict: pass/warn/fail` 与 hints）+ 看图（多模态）；有参考图时先 `python <技能目录>/scripts/review_pair.py <ref.png> <render.png> <out.png>` 并排拼图，再按 playbook §7 的 4 问问卷逐项核对 → 一次改完 → 重跑整份（每轮 `B.reset()`）
+5. **交付**：`file_upload` 预览图并内嵌；列 `.blend` / `.png`(含 `_vN`) / `.glb` / `_package.zip` / `_view_*.png`；边界（GLB 只含网格+材质）；给 1–2 个下一步
+   最后 `python <技能目录>/scripts/status_page.py reset`（回到「待命」）
+
+### 硬指标（防触顶 · 详见 playbook §6）
+- 场景脚本 ≤ 150 行；**单次 `write` ≤ 120 行**；复杂场景先出 **V1 最小可跑版**（≤120 行）→ 出图 → V2 用 `edit` 分批加细节（每批 ≤100 行）
+- 思考只写 1–3 句计划，不做坐标推导、不复述清单
+- 公共库：`scripts/b3d_lib.py`（几何 box/cyl/cone/sphere/torus/limb/tube · `loft` · `prism` · `text` 中文自动字体 · `place_group` · `around` 环阵 · `grid` 窗格 · 材质 `material`/`preset_materials()`/`image_material` · 灯光相机 `studio_lights`/`frame_scene`/`camera_at` · 规格驱动 `apply_spec`（含 loft）· 细进度 `stage()`/`progress()` · 收尾 `finish`（多视角/版本图/README/zip/状态埋点）· `render_views`）
+- 触顶（模型生成达到上限）不是锁：旧会话别只发“继续”——开新会话，或发「≤80 行最小版立刻写文件执行」；恢复后先看已有文件与回执
+- 验收双保险：`check_render.py` 客观数字 + 看图；发灰/过曝/发飘先按 `CHECK_REPORT.hints` 改
+
+## 硬表面 build 约定（机器人/机械/工业品/道具；原文 PracticalSwan `hard-surface` MIT，完整 7 条 + 参数见 playbook「硬表面 / 展示级出图」）
+
+1. **先参考后建模**：规格里写主轮廓宽高比；建完 `D.compare_reference(ref=..., objects=[...], iou_min=0.75, aspect_tol=0.08)` —— IoU < 0.75 或宽高比偏差 > 8% **不得交付**（按 hint 修比例/轮廓后重测）
+2. **体块顺序**：大形 → 主分割（法兰/腰环/颈圈）→ 布尔开槽 → 倒角（`D.apply_stack` → HS_Bevel+HS_WeightedNormal）→ 紧固件阵列（循环 / `D.gn_builder`，不许手摆）→ 材质（`D.smart_material`）→ 出图（`D.turntable`+`D.camera_frame` 与 `studio_lights()/frame_scene()` 二选一）
+3. **不得省结构**：厚法兰、内衬环、环箍、螺栓、靴底沿、手柄逐个建出；倒角范围、cutter 集合、gn_builder spec 等细节在 playbook
+   - **积木（自有 MIT，`scripts/b3d_hardsurface.py`）**：`import b3d_hardsurface as HS` → `HS.flange_ring(name, center, normal="-Y", r_in, r_out, thickness, rivets=8, rivet_r=0.05, mat=W)` 法兰环+均匀半球铆钉；`HS.bolt_ring(name, center, axis="Z", radius, count=6, bolt_r=0.066, bolt_h=0.06, mat=W, radial=True)` 腰环径向螺栓；`HS.collar_stack(...)` 环箍；`HS.hex_cap(...)` 六角帽；`HS.annulus(...)` 素环。参数见 playbook「b3d_hardsurface 硬表面积木」。
+
+## 业务规则（硬约束）
+
+- **“说要做”≠ 执行（铁律）**：建模轮 = 写出 `build_<name>.py` → 执行（`run_build.py` 或 `blender_rpc.py execute_code --code-file … --summary`）→ 出现 `BUILD_SUMMARY`（或明确报错）。只有状态语 = 任务未执行，最严重失误，同一任务不允许第二次
+- **先做完再汇报**：没拿到 `BUILD_SUMMARY` 前不得宣布“已开始/已完成/请稍等”就结束回合
+- **开场不停车（铁律）**：状态卡 + 自检后，只要有图/需求 → 同一回合直接做到交付；只有「要联网下载/安装旧插件（要先经同意）」或「什么都没给」才停下来问——**本地安装 `b3d_bridge` 直接 `setup --yes`，不问**
+- **技能在跑，侧栏就是状态页**：每回合开始 + 每个进度节点 `set` 后，`stylework_browser` → `list` → `select`（或 `open`）；页面报 `ERR_CONNECTION_REFUSED` 就重跑 `serve --detach` 再 `navigate`
+- **不覆盖用户文件**：产物只写 `<工作区>/<name>-demo/`；`save_as_mainfile` 前确认路径
+- **一次只跑一个版本**：每轮 `B.reset()` 后整份重跑；`BUILD_SUMMARY` 里 `meshes/materials` 翻倍或出现 `.001` = 孤儿数据没清干净
+- **节点按类型找**：`n.bl_idname == 'ShaderNodeBsdfPrincipled'`（中文界面节点名会本地化）
+- **色值**：材质用线性 RGB；世界光强度 ≤ 0.6、曝光 0–0.2（过亮发灰）
+- **不要承诺**：1:1 精准还原、面料物理垂感、直接可生产的版型
+- **合规**：不仿冒真实品牌 logo/受保护角色；不生成真人肖像
+- **元维护**：改完脚本跑 `python <技能目录>/scripts/selfcheck.py`（一条命令全量：compile → check → selftest → token 负向 → smoke → 状态页 → run_build 小场景 → tests；`SELFCHECK_OK` 才算过）；改动记入 `CHANGELOG.md` 并 bump 顶部 `rules_version`
+
+## 资源
+
+- [scripts/run_build.py](scripts/run_build.py)——一键执行器：状态页自动埋点 + 断线自恢复 + `BUILD_SUMMARY` + `CHECK_REPORT`
+- [scripts/b3d_lib.py](scripts/b3d_lib.py)——公共建模库（`import b3d_lib as B`；几何/材质/灯光/相机/`apply_spec`/`progress`/`finish`）
+- [scripts/check_render.py](scripts/check_render.py)——渲染图自动质检（纯标准库；亮度/过曝/死黑/主体占比/居中/贴边/对比度 → `CHECK_REPORT`）
+- [scripts/status_page.py](scripts/status_page.py)——右侧边栏实时状态页（`serve --detach`/`set`/`reset`/`stop`；127.0.0.1:8765；长轮询推送）
+- [scripts/blender_env.py](scripts/blender_env.py)——部署与自检（`state`/`check`/`launch`/`selftest`/`setup`；优先本地安装自研 `scripts/b3d_bridge.py`）
+- [scripts/b3d_bridge.py](scripts/b3d_bridge.py)——自研 Blender 插件（单文件/仅标准库/127.0.0.1:9876/token 鉴权/N 面板「B3D Bridge」）
+- [scripts/b3d_detail.py](scripts/b3d_detail.py) + [scripts/fine/](scripts/fine/)——精细度增强（EL4CTEO/blender-skills MIT 子集）
+- [scripts/b3d_hardsurface.py](scripts/b3d_hardsurface.py)——硬表面积木（`flange_ring` 法兰+铆钉 / `bolt_ring` 螺栓圈 / `collar_stack` 环箍 / `hex_cap` 六角帽 / `annulus`；自有 MIT）
+- [scripts/mailbox.py](scripts/mailbox.py)——与 DSH 的文件信箱（`send` / `inbox --agent stylework` / `ack` / `wait`；目录 `~/.agent-mailbox`）
+- [scripts/blender_rpc.py](scripts/blender_rpc.py)——socket 客户端（`ping`/`get_scene_info`/`execute_code --code-file --summary`；仅回环地址）
+- [scripts/smoke_test.py](scripts/smoke_test.py)——技能包冒烟测试（小场景全链路，`SMOKE_OK/FAIL`）
+- [scripts/selfcheck.py](scripts/selfcheck.py)——一键全量自检（8 步 → `SELFCHECK_OK`；`--json` 只打一行 `SELFCHECK_JSON`，`--fast` 跳过 run_build）
+- [scripts/review_pair.py](scripts/review_pair.py)——参考图 vs 渲染图并排拼图（`REVIEW_IMAGE`）→ 多模态按 playbook §7 问卷评审
+- [scripts/glb_check.py](scripts/glb_check.py)——GLB 头粗验（magic/version/length/meshes/BIN chunk → `GLB_CHECK {...}`；run_build 自动跟跑）
+- [tools/backup.py](tools/backup.py)——整个技能包 zip 备份/列出/还原（`backup` / `list` / `restore <zip> --force`）
+- [tests/](tests/)——纯 Python 单测（`python tests/run_tests.py`：check_render / review_pair / status_page 状态机）
+- [references/playbook.md](references/playbook.md)——细节手册（模板/命令/阈值/规格驱动/硬表面·展示级/剪影比对）
+- [references/vendor/README.md](references/vendor/README.md)——第三方上游参考来源/许可/何时读（`hard-surface`、`blender-image-to-3d` 两份 MIT；**只作离线参考，别逐篇读**）
+- [references/modeling-recipes.md](references/modeling-recipes.md)——代码配方与常见问题速查
+- [references/installation.md](references/installation.md) · [references/blender-socket-protocol.md](references/blender-socket-protocol.md) · [references/examples.md](references/examples.md)
+- [CHANGELOG.md](CHANGELOG.md)——版本记录

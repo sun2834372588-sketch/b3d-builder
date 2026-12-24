@@ -1,0 +1,16 @@
+{
+  "id": "blender-3d-builder",
+  "dependencies": [],
+  "deferredTools": [],
+  "catalog": {
+    "locales": ["zh-CN", "en-US"],
+    "title": {
+      "zh-CN": "Blender 3D 建模助手",
+      "en-US": "Blender 3D Builder"
+    },
+    "description": {
+      "zh-CN": "把参考图或造型想法在 Blender 里搭建成可编辑的 3D 模型，输出 .blend、.glb 与渲染预览图；开场先做首次部署与连通性测试。",
+      "en-US": "Build editable 3D models in Blender from a reference image or a styling idea; delivers .blend, .glb and a rendered preview. Starts with first-run setup and a connectivity test."
+    }
+  }
+}
