@@ -94,8 +94,15 @@ def camera_frame(objects=None, **kwargs):
     return run_tool("camera_frame", objects=objects, **kwargs)
 
 
-def qa_check(**kwargs):
-    return run_tool("qa_check", **kwargs)
+def qa_check(objects=None, **kwargs):
+    """Mesh QA. objects=None -> ALL mesh objects in the active scene (except LD_* lookdev helpers)."""
+    if objects is None:
+        try:
+            import bpy as _bpy
+            objects = [o.name for o in _bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("LD_")]
+        except Exception:
+            objects = None
+    return run_tool("qa_check", objects=objects, **kwargs)
 
 
 def auto_retopo(objects=None, **kwargs):
