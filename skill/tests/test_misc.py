@@ -160,7 +160,7 @@ class MailboxTest(unittest.TestCase):
     def test_send_inbox_read_ack(self):
         with tempfile.TemporaryDirectory() as d:
             mailbox.init(root=d)
-            mailbox.send("dsh", "stylework", "hello unit", root=d)
+            mailbox.send("agenta", "stylework", "hello unit", root=d)
             box = mailbox.inbox("stylework", root=d)
             self.assertEqual(len(box), 1)
             mid = box[0].get("id") or box[0].get("msg_id")

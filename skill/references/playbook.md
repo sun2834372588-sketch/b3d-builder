@@ -1,7 +1,7 @@
 # blender-3d-builder · 细节手册（playbook）
 
 > 主文件 `SKILL.md` 只留“必须做”的短清单；模板、命令、阈值、格式都在这里。
-> 配套版本：`rules_version: 2026-12-24.18`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
+> 配套版本：`rules_version: 2026-12-24.20`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
 
 ## 1. 状态卡模板（普通消息文本，直接按行发）
 
@@ -250,6 +250,8 @@ B.apply_spec({
 
 **硬表面件推荐顺序**：搭件 → 建布尔切割体 → `D.apply_stack(...)` → 紧固件阵列（bpy 循环或 `gn_builder`）→（可选）`D.smart_material` → 出图/导出。
 
+**QA / 材质三坑（2026-12-24.19 补，来自 robo_hs2–hs5 实测）**：① `D.qa_check()` 现在默认**全量**枚举场景全部 MESH（排除 `LD_*`；传 `objects=[...]` 只查部分）——`pass=true` 才代表整机；② 交付前所有 MESH `bpy.ops.object.transform_apply(scale=True)`（unapplied scale 会被 QA 报 error）；③ `D.smart_material` 只对球面类轻做旧（wear/grime/dust 小值）——**100% 凸的圆柱环（WaistRing、CrownCap）别用**，会被整面吃成深灰近黑；这类件用 `D.apply_stack(preset="render", width=0.008, segments=4)` + 平材质。另：`qa_check` 报的 z-fighting 多来自相邻环件共面/相交（robo_hs4 的 BootRim 半径 0.285 与 x=±0.20 的靴共面）——删掉该环或改半径即清。
+
 **展示级静帧**（和 `b3d_lib.studio_lights()/frame_scene()` 二选一，别叠加）：
 ```python
 import b3d_detail as D, bpy
@@ -297,6 +299,29 @@ print(r["pass"], r["iou"], r["aspect_ref"], r["aspect_model"], r["hint"])
 实测（Blender 5.3.1）：同一相机渲出的参考图自比对 → `iou 0.9768, aspect_ref 1.6087, aspect_model 1.6049, aspect_delta 0.0023 → pass`；把方体 Z 压到 0.35 后再测 → `iou 0.7195 (<0.8), aspect_model 2.0155, aspect_delta 0.2529 → fail`，hint=`iou 0.720 < 0.800: silhouette/proportion mismatch vs reference; aspect 2.016 vs ref 1.609 (delta 25.3% > 8.0%): fix width/height ratio`。
 
 注意：复杂背景照片（如带网格墙面的实拍参考）自动泛洪可能抠不干净——先用 `mask=` 传剪影掩码；`bg_tol` 可在 0.03–0.12 间调；参考图与模型渲染宽高比不同也会体现在 `aspect_delta`，建议保持参考相机/裁剪一致或只看 `iou` 趋势。
+
+### 参考太杂先抠 mask：`scripts/ref_mask.py`（2026-12-24.19 接入，自有 MIT）
+
+实拍/带背景（灰墙、网格、渐变）的参考照自动泛洪抠不干净 → 先跑（**系统 `py -3`**）：
+```bash
+py -3 <技能目录>/scripts/ref_mask.py <参考图> --out <mask.png> --preview <preview.png> \
+      [--symmetrize [--axis X]] [--rect x0,y0,x1,y1 | --margin 0.06,0.01] [--iters 5] [--fill-holes] [--max-side N]
+# → REF_MASK {"ok":true,"mask":"...","image_size":[w,h],"rect":[...],"bbox":[x0,y0,x1,y1],"aspect":w/h,"fill":..,"fg_pct":..,"seconds":..}
+```
+再 `D.compare_reference(ref="<参考图>", mask="<mask.png>", objects=[...], iou_min=0.75, aspect_tol=0.08)`。
+- **环境**：系统 `py -3`（Python 3.13 + numpy + opencv 5.1 实测可用）；托管 Python 3.11 有 numpy 无 cv2 → 打印 `{"ok": false, "error": "opencv (cv2) not available ..."}` 并退 2。无 cv2 时退回透明底/纯色底参考 + 泛洪，或手画 mask。
+- **算法**：OpenCV GrabCut(GC_INIT_WITH_RECT) → 最大连通前景 → 可选 `--fill-holes`；`cv2.setRNGSeed(1234)` 固定 kmeans 初始化 → 同图两次跑字节一致（不固定时 fg% 会在 35.6↔39.9 漂）。
+- **`--symmetrize`**：正视对称产品照（机器人/手表/玩偶）左侧暗面常被漏检 → 掩码沿主体竖直中轴（默认 bbox 中心，`--axis X` 可手动）镜像并集再取最大连通域 → 补回暗侧。**只对正视对称物用**，非对称物别开。实测 `ref_user.png`（868×1162 潜水盔机器人）：不开 fg 39.87% / fill 0.5638 → 开 `--symmetrize` fg **44.93%** / fill 0.6353 / bbox [136,32,774,1150] / aspect **0.5707**，2.64 s；两次输出与参考归档 `robo_ref_mask_sym.png` 字节一致。
+- 另两例实测：手表 `watch_ref.png`（587×560）→ bbox [61,84,513,527]、aspect 1.0203、fill 0.7377、fg 44.93%、0.57 s（预览干净、表带环内空洞留白）；万字纹饰件 `ref.png`（743×693）→ aspect 1.4529、fill 0.6731、fg 29.34%、2.06 s（两枚圆环主体完整、外圈白边残留 → 调 `--rect` / `--iters` / `--fill-holes` 或手画）。
+- `--rect` 主体矩形（像素；x1/y1 不含）；默认 `--margin 0.06,0.01` 内缩；`--max-side` 先缩图提速；`--preview` 出「原图 | mask」对照；多张预览可先 `contact_sheet.py --badge` 拼一张再读（在预算内）。
+- **已知局限**：GrabCut 对暗部/低对比/阴影会漏（aspect_ref 有 ±5% 不确定）、复杂背景受影响；要最准用透明底原图 / 手工 mask / 外部抠图；rembg/u2net 已弃用（不下载模型）。
+- 测试：`tests/test_ref_mask.py`（源码含 `--symmetrize/--axis/--rect/--iters/--fill-holes/setRNGSeed(1234)` 选项、py_compile、子进程 `--help`：有 cv2 退 0 含 `--symmetrize`；无 cv2 退 2 且打印含 opencv 的 JSON 错误）。
+
+### compare 的时机与 `objects=`（2026-12-24.19 约定，必看）
+- **compare 放在 `B.finish(...)` 之前**；或 finish 后再测时，先 `B.camera_at(center=…, radius=…, az_deg=…, el_deg=…, lens=…, fits=…)` 用**相同参数**重设相机再比。`B.finish` 的 `views` 会动相机/视图状态 → 紧接着 compare 得到假数据（实测：直接比 aspect_delta 0.574 假结果；重设相机后 0.0504 真结果）。
+- **`objects=` 只传主体网格**：不要带底座/展台/地面/灯（HS 首版把半径 0.84 的 Plinth 底座算进剪影 → 宽度 1.68、aspect 跑偏）；`objects=None` = 场景全部 MESH，也会把底座算进去。
+- 读数建议：`aspect_delta ≤ 0.08` 是硬门槛；IoU 受参考 mask 漏检影响偏保守（ref_user 用 `--symmetrize` 后约 0.62–0.68）→ **mask 不干净时 IoU 不达标 ≠ 模型一定错**，先看 aspect + 对比板 + 肉眼再决定改不改；mask 干净（透明底/自绘）时以 IoU ≥ 0.75 为准。
+- robo_hs5 实测（mask=--symmetrize）：iou 0.6821、aspect_ref 0.5707、aspect_model 0.5419、aspect_delta 0.0504（达标）→ 仍 fail 仅因 IoU 偏保守。
 
 ## b3d_hardsurface 硬表面积木（自有 MIT：scripts/b3d_hardsurface.py）
 

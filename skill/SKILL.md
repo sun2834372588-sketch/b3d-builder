@@ -3,7 +3,7 @@ name: blender-3d-builder
 description: 把参考图或一句造型想法，通过本机自研 b3d_bridge 插件（旧 mcp-for-blender 兼容回退）在 Blender 里搭建成可编辑的 3D 模型，交付 .blend 工程、.glb 模型与渲染预览图。当用户说“用 Blender 搭一个 3D/建模”“按这张图做个 3D 文件”“给我们搭个人台/机器人/小猫/配饰”或要求给已有 3D 模型换色、改姿势、加材质、出渲染图时使用。
 ---
 
-> **rules_version: 2026-12-24.18** — 每次回合开始（用户发来新消息）先核对这行；与上次读到的不一致 → 立刻 `Read` 本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）。一致 → 直接照本文件执行。
+> **rules_version: 2026-12-24.20** — 每次回合开始（用户发来新消息）先核对这行；与上次读到的不一致 → 立刻 `Read` 本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）。一致 → 直接照本文件执行。
 
 # Blender 3D 建模助手
 
@@ -15,7 +15,7 @@ description: 把参考图或一句造型想法，通过本机自研 b3d_bridge �
 
 0. **右侧状态页**：`python <技能目录>/scripts/status_page.py serve --detach` → `stylework_browser` → `list` → 已有 8765 的 tab 就 `select` 它，没有就 `open` → `http://127.0.0.1:8765/`。
    之后**每个进度节点 `set` 完都再 `select` 一次**（用户切去「产物 / 图片 / 文件」也要切回「浏览器」）。打不开就算了，继续往下。
-0.5 **信箱（与 DSH 互通）**：`python <技能目录>/scripts/mailbox.py inbox --agent stylework --json` —— 有来自 `dsh` 的未读留言 → 照做并用 `python <技能目录>/scripts/mailbox.py send --from stylework --to dsh --type answer --reply-to <ID> --text-file <FILE>` 回复，然后 `python <技能目录>/scripts/mailbox.py ack --agent stylework --id <ID>`；没有未读就继续下一步。信箱目录 `~/.agent-mailbox`（`AGENT_MAILBOX_DIR` 可改），历史 `mailbox.py history`。
+0.5 **本地协作信箱（可选）**：仅当本机存在 `~/.agent-mailbox` 时：`python <技能目录>/scripts/mailbox.py inbox --agent stylework --json` —— 有未读留言（看 `from` 字段）→ 处理并用 `python <技能目录>/scripts/mailbox.py send --from stylework --to <对方> --type answer --reply-to <ID> --text-file <FILE>` 回复，然后 `python <技能目录>/scripts/mailbox.py ack --agent stylework --id <ID>`；没有信箱目录或没有未读就跳过（空目录返回 `[]`，不影响后续）。目录可用 `AGENT_MAILBOX_DIR` 改，历史 `mailbox.py history`。
 1. `python <技能目录>/scripts/blender_env.py state`（`FIRST_RUN: yes/no`）
 2. `python <技能目录>/scripts/blender_env.py check`（Python / Blender / 插件 / 9876 服务）
 3. 4 项全 PASS → `python <技能目录>/scripts/blender_env.py selftest`（ping + execute_code 往返）
@@ -61,10 +61,11 @@ description: 把参考图或一句造型想法，通过本机自研 b3d_bridge �
 
 ## 硬表面 build 约定（机器人/机械/工业品/道具；原文 PracticalSwan `hard-surface` MIT，完整 7 条 + 参数见 playbook「硬表面 / 展示级出图」）
 
-1. **先参考后建模**：规格里写主轮廓宽高比；建完 `D.compare_reference(ref=..., objects=[...], iou_min=0.75, aspect_tol=0.08)` —— IoU < 0.75 或宽高比偏差 > 8% **不得交付**（按 hint 修比例/轮廓后重测）
+1. **先参考后建模**：规格里写主轮廓宽高比；建完 `D.compare_reference(ref=..., objects=[...], iou_min=0.75, aspect_tol=0.08)` —— IoU < 0.75 或宽高比偏差 > 8% **不得交付**（按 hint 修比例/轮廓后重测）。**时机**：compare 放在 `B.finish` **之前**（finish 的 views 会改相机；之后要比先 `B.camera_at(同参)` 重设相机再比，否则是假数据）；`objects=` 只传主体网格（底座/展台别算）；参考图是实拍/非纯色背景 → 先 `py -3 scripts/ref_mask.py <ref> --out mask.png --preview p.png --symmetrize`（正视对称产品照；详见 playbook「参考图剪影比对」）再 `mask=` 传给 compare
 2. **体块顺序**：大形 → 主分割（法兰/腰环/颈圈）→ 布尔开槽 → 倒角（`D.apply_stack` → HS_Bevel+HS_WeightedNormal）→ 紧固件阵列（循环 / `D.gn_builder`，不许手摆）→ 材质（`D.smart_material`）→ 出图（`D.turntable`+`D.camera_frame` 与 `studio_lights()/frame_scene()` 二选一）
 3. **不得省结构**：厚法兰、内衬环、环箍、螺栓、靴底沿、手柄逐个建出；倒角范围、cutter 集合、gn_builder spec 等细节在 playbook
    - **积木（自有 MIT，`scripts/b3d_hardsurface.py`）**：`import b3d_hardsurface as HS` → `HS.flange_ring(name, center, normal="-Y", r_in, r_out, thickness, rivets=8, rivet_r=0.05, mat=W)` 法兰环+均匀半球铆钉；`HS.bolt_ring(name, center, axis="Z", radius, count=6, bolt_r=0.066, bolt_h=0.06, mat=W, radial=True)` 腰环径向螺栓；`HS.collar_stack(...)` 环箍；`HS.hex_cap(...)` 六角帽；`HS.annulus(...)` 素环。参数见 playbook「b3d_hardsurface 硬表面积木」。
+4. **QA 三坑（2026-12-24.19 补）**：`D.qa_check()` 现在默认**全量**检查场景全部 MESH（排除 `LD_*`；传 `objects=[...]` 可只查部分）——pass 才代表整机；交付前对所有 MESH `bpy.ops.object.transform_apply(scale=True)`（unapplied scale 会被 QA 报 error）；`D.smart_material` 只对球面类轻做旧，**别**对 100% 凸的圆柱环（腰环/王冠帽）用（整面发黑）
 
 ## 业务规则（硬约束）
 
@@ -89,6 +90,7 @@ description: 把参考图或一句造型想法，通过本机自研 b3d_bridge �
 - [templates/](templates/README.md)——参数化模板库（`cake-diorama` / `gift-stack` / `rig-mannequin` / `morph-blob`，`run_build.py --template <名>`）
 - [scripts/b3d_rig.py](scripts/b3d_rig.py)——骨骼绑定 · 姿态库 · 关键帧姿态动画（`skeleton`/`humanoid_bones`/`bind_bone`/`bind_skin`/`pose`/`apply_pose`/`save_pose`/`list_poses`/`key_pose`/`animate`/`probe`）
 - [scripts/b3d_parts.py](scripts/b3d_parts.py)——组合件库（`tree` / `gift_box` / `rivet_ring` / `bolt_ring`）
+- [scripts/ref_mask.py](scripts/ref_mask.py)——参考图抠剪影 mask（OpenCV GrabCut；`--symmetrize` 正视对称产品照镜像补暗侧 · `--axis X` · `--rect` · `--iters` · `--fill-holes` · 固定随机种子可复现；**需系统 `py -3` 带 numpy+cv2**，托管 Python 3.11 无 cv2 会报错退 2）→ `REF_MASK {bbox, aspect, fill, fg_pct}` → 把 `mask=` 喂给 `D.compare_reference`
 - [scripts/contact_sheet.py](scripts/contact_sheet.py)——多图网格拼图（`CONTACT_SHEET`；`--badge` 每格左上角序号角标；`--variants` 自动拼带角标 `<name>_sheet.png`）· [scripts/color_compare.py](scripts/color_compare.py)——参考图 vs 渲染图主色比对（`COLOR_COMPARE`）
 - [references/spec_template.json](references/spec_template.json)——读图规格 JSON 模板（尺寸/配色/部件/必做细节/验收阈值/变体）
 - [scripts/b3d_lib.py](scripts/b3d_lib.py)——公共建模库（`import b3d_lib as B`；几何/材质/灯光/相机/`apply_spec`/`progress`/`finish`/`open_blend`/`find`/`checkpoint`/`import_asset`/`turntable_glb`）
@@ -98,7 +100,7 @@ description: 把参考图或一句造型想法，通过本机自研 b3d_bridge �
 - [scripts/b3d_bridge.py](scripts/b3d_bridge.py)——自研 Blender 插件（单文件/仅标准库/127.0.0.1:9876/token 鉴权/N 面板「B3D Bridge」）
 - [scripts/b3d_detail.py](scripts/b3d_detail.py) + [scripts/fine/](scripts/fine/)——精细度增强（EL4CTEO/blender-skills MIT 子集）
 - [scripts/b3d_hardsurface.py](scripts/b3d_hardsurface.py)——硬表面积木（`flange_ring` 法兰+铆钉 / `bolt_ring` 螺栓圈 / `collar_stack` 环箍 / `hex_cap` 六角帽 / `annulus`；自有 MIT）
-- [scripts/mailbox.py](scripts/mailbox.py)——与 DSH 的文件信箱（`send` / `inbox --agent stylework` / `ack` / `wait`；目录 `~/.agent-mailbox`）
+- [scripts/mailbox.py](scripts/mailbox.py)——本地多 agent 协作信箱（可选；`send` / `inbox --agent stylework` / `ack` / `wait`；目录 `~/.agent-mailbox`）
 - [scripts/blender_rpc.py](scripts/blender_rpc.py)——socket 客户端（`ping`/`get_scene_info`/`execute_code --code-file --summary`；仅回环地址）
 - [scripts/smoke_test.py](scripts/smoke_test.py)——技能包冒烟测试（小场景全链路，`SMOKE_OK/FAIL`）
 - [scripts/selfcheck.py](scripts/selfcheck.py)——一键全量自检（8 步 → `SELFCHECK_OK`；`--json` 只打一行 `SELFCHECK_JSON`，`--fast` 跳过 run_build）

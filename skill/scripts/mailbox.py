@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""mailbox.py — shared file mailbox between DSH and StyleWork agents (stdlib only).
+"""mailbox.py — shared file mailbox between local agents (stdlib only).
 
 Directory: %AGENT_MAILBOX_DIR% or ~/.agent-mailbox
 Files: messages.jsonl (append-only), receipts.jsonl (ack receipts), mailbox.lock
 
 Usage:
   python mailbox.py init
-  python mailbox.py send --from dsh --to stylework --type notice --text "..." [--text-file PATH] [--file PATH ...] [--reply-to ID]
+  python mailbox.py send --from agenta --to agentb --type notice --text "..." [--text-file PATH] [--file PATH ...] [--reply-to ID]
   python mailbox.py inbox --agent stylework [--json] [--all]
   python mailbox.py read --id 000001
   python mailbox.py ack --agent stylework --id 000001 [--note "..."]
@@ -224,18 +224,18 @@ def selftest():
     tmp = tempfile.mkdtemp(prefix="agent_mailbox_")
     try:
         init(tmp)
-        m1 = send("dsh", "stylework", "hello from selftest", type_="notice", root=tmp)
+        m1 = send("agenta", "stylework", "hello from selftest", type_="notice", root=tmp)
         assert m1["id"] == "000001", m1
         box = inbox("stylework", root=tmp)
         assert len(box) == 1 and box[0]["text"] == "hello from selftest", box
-        assert inbox("dsh", root=tmp) == []
+        assert inbox("agenta", root=tmp) == []
         r = ack("stylework", m1["id"], note="got it", root=tmp)
         assert r and r["id"] == "000001", r
         assert inbox("stylework", root=tmp) == []
         assert len(inbox("stylework", include_read=True, root=tmp)) == 1
-        m2 = send("stylework", "dsh", "reply from selftest", type_="answer", reply_to=m1["id"], root=tmp)
+        m2 = send("stylework", "agenta", "reply from selftest", type_="answer", reply_to=m1["id"], root=tmp)
         assert m2["id"] == "000002"
-        b2 = inbox("dsh", root=tmp)
+        b2 = inbox("agenta", root=tmp)
         assert len(b2) == 1 and b2[0]["reply_to"] == "000001"
         assert len(history(10, root=tmp)) == 2
         print("MAILBOX_OK " + json.dumps({"roundtrip": True, "ids": [m1["id"], m2["id"]], "history": 2}))
@@ -250,7 +250,7 @@ def main(argv=None):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
         pass
-    ap = argparse.ArgumentParser(description="Shared file mailbox between DSH and StyleWork agents.")
+    ap = argparse.ArgumentParser(description="Shared file mailbox between local agents.")
     sub = ap.add_subparsers(dest="cmd")
 
     sub.add_parser("init")

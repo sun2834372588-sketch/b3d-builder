@@ -1,10 +1,24 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-24.20  （公开发布前清理：许可文件随包、去内部协作痕迹、清缓存）
+- 公开发布前审计通过（隐私/密钥扫描：本机用户名、用户目录路径、邮箱、手机号、令牌密钥长串均 0 命中；git 历史 0 泄露）
+- 技能包根目录新增 `LICENSE`（MIT，Copyright (c) 2026 b3d-builder contributors）与 `THIRD_PARTY_NOTICES.md`（与仓库根同源）→ 单独分发/上架时许可信息自包含
+- 内部协作痕迹中性化（改名/措辞，不删功能）：SKILL.md 开场 0.5 改为「本地协作信箱（可选）」——仅当 `~/.agent-mailbox` 存在才查、空目录返回 `[]` 不影响流程（已模拟公开用户空信箱：rc=0）；SKILL.md 资源行、playbook 示例说明、CHANGELOG 历史条目、`scripts/mailbox.py` 文档/自检用名（agentA）、`scripts/fine/reference_compare.py` 头注、`tests/test_misc.py` 信箱测试用名
+- 清理技能包内 8 个 `__pycache__` 目录（65 个 .pyc / 1.37 MB）→ 之后 90 文件（88 + LICENSE + NOTICES）
+- 文档版本 .20（SKILL.md = playbook 配套版本）；tests 36 例通过；selfcheck 8/8
+
+## rules_version 2026-12-24.19  （接入 ref_mask 抠 mask + compare 时机/objects 约定 + QA 三坑；规则文档与回归）
+- 接入协作方新增的 `scripts/ref_mask.py`（OpenCV GrabCut，自有 MIT；本轮未改其代码）：SKILL.md 资源行 + 硬表面约定 item 1；playbook「参考图剪影比对」新增子节（`py -3` 需 numpy+cv2；`--symmetrize`/`--axis`/`--rect`/`--iters`/`--fill-holes`/`--max-side`；`setRNGSeed(1234)` 可复现；实测：ref_user.png 868×1162 开镜像 fg 44.93%/fill 0.6353/aspect 0.5707/2.64 s，watch_ref aspect 1.0203/fill 0.7377，pendant ref aspect 1.4529/fill 0.6731；局限与弃用 rembg 说明）
+- `compare_reference` 时机与对象约定写入 SKILL.md 硬表面约定 + playbook 子节：放 `B.finish` **之前**，或 finish 后 `B.camera_at(同参)` 重设相机再比（实测直接比 aspect_delta 0.574 假值 vs 重设后 0.0504 真值）；`objects=` 只传主体网格（别带底座/展台/灯，Plinth 0.84 → 宽 1.68 跑偏）；mask 不干净时 IoU 偏保守（hs5 0.6821）→ 先看 aspect + 对比板再决定改不改
+- QA 三坑（基于协作方改的 `b3d_detail.qa_check` 默认全量枚举，已 diff 核对仅此一处）：① `D.qa_check()` 默认场景全部 MESH（排除 LD_*）pass 才代表整机 ② 交付前所有 MESH `transform_apply(scale=True)`（unapplied scale 是 QA error）③ `D.smart_material` 别对 100% 凸圆柱环（WaistRing/CrownCap）用（整面发黑），并用 `D.apply_stack(preset="render")` 打磨；z-fighting 环件共面（BootRim 0.285@±0.20）处理法。写入 SKILL.md 硬表面约定第 4 条 + playbook「硬表面 / 展示级出图」段
+- 新增 `tests/test_ref_mask.py`（源码选项齐全 / py_compile / 子进程 `--help` 有 cv2 退 0 含 --symmetrize、无 cv2 退 2 并打含 opencv 的 JSON 错误）；全套 36 例（.18 的 33 例 + 3）
+- 说明：本轮只改规则文档 + 测试；`scripts/ref_mask.py`、`scripts/b3d_detail.py` 保持协作方版；doc 版本 .19；selfcheck 8/8
+
 ## rules_version 2026-12-24.18  （状态页 st-1.2：多会话 tasks 注册表 + owner 级 reset → 别的会话任务不再被清成「待命」）
 - 现象（2026-12-25 ~10:43）：用户截图里右侧状态页「当前任务」变「待命」，只剩「其他会话正在跑 taskB · 可能已结束」；原因是本会话收尾执行了全局 `status_page.py reset`，把另一会话（2026-12-25-10-25-56 做万字纹表坠/wanzi_pendant）正在跑的任务记录清成 idle（该会话 10:44+ 才重新写入）。
 - `scripts/status_page.py`：`STATUS_VERSION` st-1.1 → **st-1.2**；`status.json` 新增 `tasks = {owner: 快照}` 注册表；`api_set` 每次写入刷新本会话快照并从注册表**派生 `others`**（别的 owner、running、30 分钟内更新、按时间倒序 ≤4 条，旧残留 taskB 之类自动消失）；新增 `_snap_task / _others_from / _reset_owner`；`reset` 默认 **owner 级**（owner = `B3D_TASK_OWNER` 或当前目录名；也可 `--owner`）：只清自己；当前显示自己或已待命 → 别的会话 running 任务顶上（无 running 取 30 分钟内最近任务；再没有才回待命）；当前显示的是别人 → 显示不动；`reset --all` 或 `api_set(reset=True)`（无 owner）保留旧的全清行为；旧版 status.json 首次写入时自动把现有任务补登记进 tasks
 - `scripts/b3d_lib.py`：`_write_status` 同步刷新 `tasks[owner]` 快照（Blender 内 `B.status()/progress()` 写入也能被注册表看到，reset 后顶得回来）
-- `tests/test_status_page.py` 新增 4 例（owner reset 顶回别人 running 任务 / 不碰正在显示的别人任务 / 无 running 取最近任务 / others 由注册表派生）；全套 37 例通过
+- `tests/test_status_page.py` 新增 4 例（owner reset 顶回别人 running 任务 / 不碰正在显示的别人任务 / 无 running 取最近任务 / others 由注册表派生）；全套 33 例通过
 - 文档：SKILL.md step 5 改为「`reset` 只清自己会话（别的会话自动顶上；`--all` 才全清）」+ 资源行；playbook §3 更新 `st-1.2`、owner 级 reset、tasks 注册表与教训；本次实测：自检 8/8、自检写回的 selfchk 任务 reset 后自动恢复显示另一会话的 `wanzi_pendant done`
 
 ## rules_version 2026-12-24.17  （规格卡预算：防过度分析，1 分钟出卡）
@@ -104,8 +118,8 @@
 - **P2**：`B.text()` 含中文自动加载系统 CJK 字体（可传 `font_path`）；`apply_spec` 支持 `loft`；`run_build --views three` 默认（注入 `B3D_VIEWS`）；`finish` 写 `<name>_README.txt` 并打进 `_package.zip`；`_preview_vN.png` 只留最近 3 版；playbook 注明 `smart_material` 低密度提示处置（先 `bake_maps` 曲率或加密）
 
 ## rules_version 2026-12-24.6
-- 新增 `scripts/mailbox.py`（stdlib，`~/.agent-mailbox/messages.jsonl` + `receipts.jsonl` + `mailbox.lock`）：DSH ↔ StyleWork 文件信箱；`send --from --to --type --text/--text-file [--file] [--reply-to]`、`inbox --agent <name> [--json] [--all]`、`ack --agent --id`、`wait --agent --timeout`、`history`、`selftest`
-- `SKILL.md` 开场 0.5：每回合先查信箱（`inbox --agent stylework --json`），有 `dsh` 留言就处理/回复/ack
+- 新增 `scripts/mailbox.py`（stdlib，`~/.agent-mailbox/messages.jsonl` + `receipts.jsonl` + `mailbox.lock`）：本地多 agent 文件信箱（如 StyleWork ↔ 协作 agent）；`send --from --to --type --text/--text-file [--file] [--reply-to]`、`inbox --agent <name> [--json] [--all]`、`ack --agent --id`、`wait --agent --timeout`、`history`、`selftest`
+- `SKILL.md` 开场 0.5：每回合先查信箱（`inbox --agent stylework --json`），有未读留言就处理/回复/ack
 
 ## rules_version 2026-12-24.5
 - 自研插件 `scripts/b3d_bridge.py`：单文件、仅标准库、只绑 127.0.0.1:9876、`bpy.app.timers` + `temp_override` 主线程执行、token 鉴权（`~/.blender-3d-builder/bridge_token`，自动生成并校验）、N 面板「B3D Bridge」、日志 `~/.blender-3d-builder/bridge.log`；命令 `ping` / `get_scene_info` / `get_object_info` / `execute_code` / `get_viewport_screenshot`

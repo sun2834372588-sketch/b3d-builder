@@ -1,4 +1,4 @@
-"""reference_compare.py — MIT, own code (DSH).
+"""reference_compare.py — MIT, own code.
 
 Compare the current model's silhouette against a reference image (or a supplied mask).
 
