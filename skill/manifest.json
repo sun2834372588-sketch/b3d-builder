@@ -1,17 +1,17 @@
 {
   "id": "blender-3d-builder",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "dependencies": [],
   "deferredTools": [],
   "catalog": {
     "locales": ["zh-CN", "en-US"],
     "title": {
-      "zh-CN": "Blender 3D 建模助手",
-      "en-US": "Blender 3D Builder"
+      "zh-CN": "3D 建模全托管技能包",
+      "en-US": "3D Modeling, Fully Managed"
     },
     "description": {
-      "zh-CN": "用参考图或一句造型想法，在本机 Blender 里搭建成可编辑的 3D 模型：交付 .blend 工程、.glb 模型、渲染预览图/多视角图/转台动画；开工前先发规格确认卡与你确认细节，交付后支持「改款：…」二次修改；支持参数化模板、批量变体、增量修改、骨骼绑定与姿态库、形态键动画与参考图主色/剪影验收。⚠️ 需 Windows 本机；首次使用会自动检测并引导安装 Blender 5.x（winget 自动安装，或给出官网下载指引；装完自动安装随包 b3d_bridge 插件并做连通性自检，之后可离线运行）；无法安装 Blender 的机器用不了。",
-      "en-US": "Turn a reference image or a one-line idea into an editable 3D model in your local Blender: delivers .blend, .glb, rendered preview / multi-view images and turntable animation. Confirms a spec card with you before modeling and supports post-delivery revisions (\"改款：…\"). Includes parametric templates, batch variants, incremental edits, armature rigging with a pose library, shape-key animation, and reference color/silhouette checks. Requires a Windows machine; on first use it detects Blender and guides installing Blender 5.x (winget auto-install, or a download link), installs the bundled b3d_bridge add-on, then runs a connectivity self-check (offline afterwards). Machines that cannot install Blender are not supported."
+      "zh-CN": "3D 建模全托管：一句话或一张图 → 规格确认 → 自动建模 → 质检对版 → 交付 .blend / .glb / 渲染图 / 多视角 / 转台动画 / 骨骼绑定 / 形态键动画，全流程一条龙托管。内置 4 套参数化模板、批量变体、随时「改款：…」二次精修，剪影 IoU + 主色 + 渲染质量三重验收——产品、配饰、手办、陈列、硬表面概念分钟级出可编辑 3D 资产。⚠️ 需 Windows 本机；首次使用自动检测并引导安装 Blender 5.x（winget 自动装或官网指引）与随包 b3d_bridge 插件，之后离线运行；无法安装 Blender 的机器用不了。",
+      "en-US": "3D modeling, fully managed: one image or one sentence → spec confirmation → automatic build → QA → delivery of .blend / .glb / renders / multi-view / turntable animation / rig + shape-key animation, handled end to end. Ships with 4 parametric templates, batch variants, instant revisions (\"改款：…\") and triple-check QA (silhouette IoU, dominant colour, render quality) for products, accessories, figures, displays and hard-surface concepts. Requires Windows; on first use it detects and guides installing Blender 5.x (winget or download link) plus the bundled b3d_bridge add-on, then runs offline. Machines that cannot install Blender are not supported."
     }
   }
 }
