@@ -67,7 +67,8 @@ def _fill_holes(mask):
     return out
 
 
-def run(ref, out=None, rect=None, margin=(0.06, 0.01), iters=5, fill_holes=False, preview=None, max_side=None):
+def run(ref, out=None, rect=None, margin=(0.06, 0.01), iters=5, fill_holes=False, preview=None, max_side=None,
+        symmetrize=False, axis=None):
     t0 = time.time()
     img = _imread(ref)
     if img is None:
@@ -100,6 +101,17 @@ def run(ref, out=None, rect=None, margin=(0.06, 0.01), iters=5, fill_holes=False
     fg = _largest(fg)
     if fill_holes:
         fg = _fill_holes(fg)
+    if symmetrize:
+        # Front-view product photos are usually left/right symmetric; the shadowed side often leaks
+        # out of GrabCut. Mirror the mask about the subject's vertical symmetry axis and union.
+        ys0, xs0 = np.where(fg > 0)
+        if len(xs0) == 0:
+            raise RuntimeError("no foreground before symmetrize")
+        ax = float(axis) if axis is not None else float(xs0.min() + xs0.max()) / 2.0
+        cols = np.arange(W)
+        mirrored = np.where(cols <= ax, np.clip(np.round(2 * ax - cols).astype(int), 0, W - 1), cols)
+        fg = np.maximum(fg, fg[:, mirrored]).astype(np.uint8)
+        fg = _largest(fg)
     ys, xs = np.where(fg > 0)
     if len(xs) == 0:
         raise RuntimeError("GrabCut found no foreground; try another --rect or --margin")
@@ -142,11 +154,14 @@ def main(argv=None):
     ap.add_argument("--fill-holes", action="store_true")
     ap.add_argument("--preview", default=None)
     ap.add_argument("--max-side", type=int, default=None)
+    ap.add_argument("--symmetrize", action="store_true", help="mirror the mask about the subject's vertical axis and union (front-view symmetric products; recovers shadowed side)")
+    ap.add_argument("--axis", type=float, default=None, help="symmetry axis x in pixels (default: bbox centre)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     rect = [int(v) for v in a.rect.split(",")] if a.rect else None
     margin = tuple(float(v) for v in a.margin.split(","))
-    res = run(a.ref, out=a.out, rect=rect, margin=margin, iters=a.iters, fill_holes=a.fill_holes, preview=a.preview, max_side=a.max_side)
+    res = run(a.ref, out=a.out, rect=rect, margin=margin, iters=a.iters, fill_holes=a.fill_holes, preview=a.preview, max_side=a.max_side,
+              symmetrize=a.symmetrize, axis=a.axis)
     print("REF_MASK " + json.dumps(res, ensure_ascii=False))
     return 0
 
