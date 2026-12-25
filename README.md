@@ -1,5 +1,7 @@
 # b3d-builder — StyleWork「blender-3d-builder」技能包 + 自研 b3d_bridge + 精细度增强
 
+> 仓库当前为 **私有（PRIVATE）**；公开前需确认 StyleWork 技能包发布授权与品牌声明。
+
 自有代码 MIT；第三方许可见 `THIRD_PARTY_NOTICES.md`。本目录可直接 `git init` 成独立仓库。
 
 ## 目录
@@ -9,7 +11,7 @@ b3d-builder-repo/
 ├─ LICENSE                      自有代码 MIT
 ├─ THIRD_PARTY_NOTICES.md       第三方来源 / 版本 / 许可清单
 ├─ README.md
-├─ skill/                       当前 StyleWork blender-3d-builder 技能包快照（rules_version 2026-12-24.12）
+├─ skill/                       当前 StyleWork blender-3d-builder 技能包快照（rules_version 2026-12-24.18）
 │  ├─ SKILL.md                  含「硬表面 build 约定（PracticalSwan hard-surface MIT 改写）」
 │  ├─ CHANGELOG.md / manifest.json
 │  ├─ references/               含 playbook.md「参考图剪影比对（compare_reference）」及 vendor/ 第三方技能副本
