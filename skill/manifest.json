@@ -1,5 +1,6 @@
 {
   "id": "blender-3d-builder",
+  "version": "1.0.0",
   "dependencies": [],
   "deferredTools": [],
   "catalog": {
@@ -9,8 +10,8 @@
       "en-US": "Blender 3D Builder"
     },
     "description": {
-      "zh-CN": "把参考图或造型想法在 Blender 里搭建成可编辑的 3D 模型，输出 .blend、.glb 与渲染预览图；开工前先发规格确认卡与你确认细节，交付后支持「改款：…」二次修改；支持参数化模板、批量变体、增量修改、转台动画 GLB、骨骼绑定与姿态库、形态键动画与参考图主色验收。开场先做首次部署与连通性测试。",
-      "en-US": "Build editable 3D models in Blender from a reference image or a styling idea; delivers .blend, .glb and a rendered preview. Confirms a spec card with you before modeling, supports post-delivery revisions (\"改款：…\"), parametric templates, batch variants, incremental edits, turntable-animation GLB, armature rigging with a pose library, shape-key animation and reference color checks. Starts with first-run setup and a connectivity test."
+      "zh-CN": "用参考图或一句造型想法，在本机 Blender 里搭建成可编辑的 3D 模型：交付 .blend 工程、.glb 模型、渲染预览图/多视角图/转台动画；开工前先发规格确认卡与你确认细节，交付后支持「改款：…」二次修改；支持参数化模板、批量变体、增量修改、骨骼绑定与姿态库、形态键动画与参考图主色/剪影验收。⚠️ 需本机已安装 Blender 5.x（Windows 为主）；首次使用会在本机 Blender 自动安装随包 b3d_bridge 插件并做连通性自检。",
+      "en-US": "Turn a reference image or a one-line idea into an editable 3D model in your local Blender: delivers .blend, .glb, rendered preview / multi-view images and turntable animation. Confirms a spec card with you before modeling and supports post-delivery revisions (\"改款：…\"). Includes parametric templates, batch variants, incremental edits, armature rigging with a pose library, shape-key animation, and reference color/silhouette checks. Requires Blender 5.x installed locally (Windows; the bundled b3d_bridge add-on is installed automatically on first run with a connectivity self-check)."
     }
   }
 }

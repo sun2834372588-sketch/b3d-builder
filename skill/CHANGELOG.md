@@ -1,5 +1,12 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-24.21  （StyleWork 上架资料补齐：对外文案 + version 字段 + 512 图标）
+- `SKILL.md` frontmatter：新增 `version: 1.0.0`；`description` 重写为对外文案（交付 .blend/.glb/预览/多视角/转台动画；规格确认卡 + 改款；模板/绑定/形态键；⚠️ 需本机已安装 Blender 5.x（Windows 为主；首次使用自动安装随包 b3d_bridge 插件；ref_mask 抠图需系统 Python+numpy+opencv））
+- `manifest.json`：新增 `version: 1.0.0`；`catalog.description` zh-CN / en-US 重写（加入 ⚠️ 需本机 Blender 5.x 前置条件与 b3d_bridge 自动安装说明）
+- 新增 `icon.png`（512×512，程序化生成：圆角深蓝渐变底 + 等轴橙色立方体 + 星点；~28 KB）
+- 文档版本 .21（SKILL.md = playbook 配套版本）；tests 36 例通过；selfcheck 8/8
+- 说明：用于 StyleWork「公开到企业」的资料补齐（展示名/简介/分类/前置条件/版本）；同版 zip 供「更新技能包」重新导入
+
 ## rules_version 2026-12-24.20  （公开发布前清理：许可文件随包、去内部协作痕迹、清缓存）
 - 公开发布前审计通过（隐私/密钥扫描：本机用户名、用户目录路径、邮箱、手机号、令牌密钥长串均 0 命中；git 历史 0 泄露）
 - 技能包根目录新增 `LICENSE`（MIT，Copyright (c) 2026 b3d-builder contributors）与 `THIRD_PARTY_NOTICES.md`（与仓库根同源）→ 单独分发/上架时许可信息自包含

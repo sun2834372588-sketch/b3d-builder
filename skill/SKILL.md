@@ -1,9 +1,10 @@
 ---
 name: blender-3d-builder
-description: 把参考图或一句造型想法，通过本机自研 b3d_bridge 插件（旧 mcp-for-blender 兼容回退）在 Blender 里搭建成可编辑的 3D 模型，交付 .blend 工程、.glb 模型与渲染预览图。当用户说“用 Blender 搭一个 3D/建模”“按这张图做个 3D 文件”“给我们搭个人台/机器人/小猫/配饰”或要求给已有 3D 模型换色、改姿势、加材质、出渲染图时使用。
+version: 1.0.0
+description: 用参考图或一句造型想法，在本机 Blender 里搭建成可编辑的 3D 模型——交付 .blend 工程、.glb 模型、渲染预览图/多视角图/转台动画，支持参数化模板、批量变体、改款、骨骼绑定与形态键。开工前先发规格确认卡确认细节，交付后支持「改款：…」二次修改。⚠️ 需本机已安装 Blender 5.x（Windows 为主；首次使用自动安装随包 b3d_bridge 插件；ref_mask 抠图需系统 Python+numpy+opencv）。当用户说「用 Blender 搭一个 3D/建模」「按这张图做个 3D 文件」「给产品/配饰/手办/陈列搭个模型」或要给已有 3D 模型改款、换色、加动画/绑定时使用。
 ---
 
-> **rules_version: 2026-12-24.20** — 每次回合开始（用户发来新消息）先核对这行；与上次读到的不一致 → 立刻 `Read` 本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）。一致 → 直接照本文件执行。
+> **rules_version: 2026-12-24.21** — 每次回合开始（用户发来新消息）先核对这行；与上次读到的不一致 → 立刻 `Read` 本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）。一致 → 直接照本文件执行。
 
 # Blender 3D 建模助手
 
