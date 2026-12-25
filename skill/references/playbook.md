@@ -1,7 +1,7 @@
 # blender-3d-builder · 细节手册（playbook）
 
 > 主文件 `SKILL.md` 只留“必须做”的短清单；模板、命令、阈值、格式都在这里。
-> 配套版本：`rules_version: 2026-12-24.12`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
+> 配套版本：`rules_version: 2026-12-24.18`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
 
 ## 1. 状态卡模板（普通消息文本，直接按行发）
 
@@ -78,19 +78,23 @@ python <技能目录>/scripts/status_page.py set --new --stage 1 --state running
 python <技能目录>/scripts/status_page.py set --sub "3/10 贴窗格"        # 细进度（可空串清除）
 python <技能目录>/scripts/status_page.py set --stage 2 --label "开始执行 · 写入文件" --detail "build_tudor_house.py（128 行）"
 python <技能目录>/scripts/status_page.py set --stage 6 --state done --label "交付 · 完成" --summary '{"objects":486}'
-python <技能目录>/scripts/status_page.py reset            # 回「待命」（历史保留）
+python <技能目录>/scripts/status_page.py reset            # 只清自己会话的任务（st-1.2；别的会话任务自动顶上）；--all 才全清；历史保留
 python <技能目录>/scripts/status_page.py restart          # 重启（改了 status_page.py / blender_env.py 后必须）
 python <技能目录>/scripts/status_page.py card             # 从真实状态打印「状态卡」文本（与状态页同源）
 python <技能目录>/scripts/status_page.py stop
 ```
 - **状态卡同源**：`status_page.py card` 直接按当前真实探测结果打印状态卡（就绪 / 还差几步 + 下一步）→ 模型不用手写、不走样
-- 状态页版本 `STATUS_VERSION = "st-1.1"`（独立于 SKILL.md 的 `rules_version`）；`/api/ping` 回 `{"ok":true,"version":"st-1.1"}`，`ensure_detached()` 发现旧版本进程会自动 kill+重启
+- 状态页版本 `STATUS_VERSION = "st-1.2"`（独立于 SKILL.md 的 `rules_version`）；`/api/ping` 回 `{"ok":true,"version":"st-1.2"}`，`ensure_detached()` 发现旧版本进程会自动 kill+重启
 - 打开/顶到前台：`stylework_browser` → `list` → 有 8765 tab 就 `select`，否则 `open` URL；每回合开始 + 每节点 `set` 后都做
 - 页面：5 项联通灯 + 五步步骤条（Python / Blender / 插件 / 本地服务 / 连通性往返）+ 怎么用 + 当前任务（6 步时间线、细进度条、日志、BUILD_SUMMARY 摘要 chips、预览缩略图 `/preview.png`）+ 最近任务历史（最多 6 条）+「其他会话正在跑」列表
 - 推送：长轮询 `/api/wait?since=<ver>&timeout=20`（后台 0.8 s 巡检，有变化立即返回）；断线自动重试并在页面顶部显示“服务连不上 → 立即重试”
-- **版本自检**：`/api/ping` 回 `{"ok":true,"version":"st-1.1"}`（状态页自己的 `STATUS_VERSION`，与 rules_version 解耦）；`ensure_detached()`（run_build 每轮会调）发现端口上是旧版本进程 → 自动 kill 并重启；也可手动 `restart`
-- **多会话隔离**：`set --owner <会话/目录名>`（`run_build.py` 自动传：`--owner` 默认 env `B3D_TASK_OWNER` 或当前目录名）。当前任务是别的 owner 在跑时再 `--new` → 旧任务不丢，进「其他会话正在跑」列表（`others`，保留 4 条）
-- 状态文件：`~/.blender-3d-builder/status.json`（`state/stage/label/detail/name/log/sub/summary/outDir/startedAt/elapsed/history/owner/others`）
+- **版本自检**：`/api/ping` 回 `{"ok":true,"version":"st-1.2"}`（状态页自己的 `STATUS_VERSION`，与 rules_version 解耦）；`ensure_detached()`（run_build 每轮会调）发现端口上是旧版本进程 → 自动 kill 并重启；也可手动 `restart`
+- **多会话隔离（st-1.2 起：owner 级 reset + tasks 注册表）**：`set --owner <会话/目录名>`（`run_build.py` 自动传：`--owner` 默认 env `B3D_TASK_OWNER` 或当前目录名）。
+  - `status.json.tasks = {owner: 任务快照}`：每次 `api_set` 与 Blender 内 `B.status()/B.progress()` 写入都会刷新本会话快照（`b3d_lib._write_status` 同步）。
+  - `reset`（无 owner 参数/CLI）：默认 **owner 级**（owner = env `B3D_TASK_OWNER` 或当前目录名）——只删自己；若当前显示的正是自己（或面板已待命）→ 注册表里别的会话最近在跑的任务顶上来（无 running → 取 30 分钟内的最近任务；再没有才回待命）；当前显示的是别人 → 显示不动。`reset --all` 或 `api_set(reset=True)`（不带 owner）= 旧的全清行为。
+  - `others`（「其他会话正在跑」）由注册表实时派生：别的 owner、`state=running`、30 分钟内更新过、按更新时间倒序最多 4 条（>30 分钟没更新自动消失，不再残留「可能已结束」旧条目）。
+  - 教训（2026-12-25）：旧版任何会话收尾 `reset` 都是全清 → 把另一会话正在跑的任务清成「待命」；st-1.2 后各会话只清自己。
+- 状态文件：`~/.blender-3d-builder/status.json`（`state/stage/label/detail/name/log/sub/summary/outDir/startedAt/elapsed/history/owner/others/tasks`）
 - `run_build.py` 会自动 ensure 服务（没开就 `serve --detach`），不用手动先起
 
 ## 4. run_build.py（推荐入口）
@@ -100,6 +104,18 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> --out-d
 ```
 依次做：ensure 状态页（旧版本自动重启）→ `api_set(new, stage 3 running, owner)` → 把脚本送进 Blender（默认注入 `B3D_VIEWS=three` → 不传 `views` 也会出 3 张多视角；`--views none` 关掉）→ 超时/离线 → 自动 `launch` 一次或等 2 s → **重试一次** → 抓 `BUILD_SUMMARY` 打印 → 老脚本没写状态就补 `stage 6 done` → 对 `<out-dir>/<name>_preview.png` 跑 `check_render.py` 打印 `CHECK_REPORT`。
 输出行：`BUILD_SUMMARY {...}`、`CHECK_REPORT {...}`（失败时 `RUN_FAILED {...}`，退出码 1）。
+
+新增可选参数（详见文末「增量修改 · 模板库 · 批量变体」节）：
+```bash
+# 模板（templates/<名>/build.py，默认 name=模板名）
+python <技能目录>/scripts/run_build.py --template gift-stack --name my_gifts --out-dir "<工作区>/my_gifts"
+# 批量变体：逐个注入 env B3D_VARIANT=<v>，输出到 <out-dir>/<v>/ 并拼 <name>_sheet.png（CONTACT_SHEET / VARIANTS_DONE）
+python <技能目录>/scripts/run_build.py --template gift-stack --name my_gifts --out-dir "<工作区>/my_gifts" --variants classic,ice,gold
+# 增量修改：先 append 已有 .blend 再跑脚本（脚本里不要再 B.reset()）
+python <技能目录>/scripts/run_build.py edit_x.py --name cake_edit --out-dir "<工作区>/cake-edit" --from-blend "<工作区>/cake-demo/cake_scene.blend"
+# 参考图验收：额外输出并排拼图包 + 主色比对（REVIEW_PAIR / COLOR_COMPARE）
+python <技能目录>/scripts/run_build.py build_x.py --name x --out-dir "<工作区>/x-demo" --ref "<参考图.png>"
+```
 
 ## 5. b3d_lib 速查（build 脚本里 `import b3d_lib as B` + `importlib.reload(B)`）
 
@@ -126,6 +142,15 @@ B.finish("name", r"<out_dir>", res=(1200,1200), samples=64, views="three")
 - `B.set_status_enabled(False)` 可让本次调用不写状态（冒烟测试用）；`B.progress(i, n, "文字")` → 状态页「细进度 i / n」
 - **细进度自动化 `B.stage(...)`**：`with B.stage("墙体", total=8): ...` 期间，每建 1 个对象（box/sphere/cyl/cone/torus/limb/tube/loft/prism/text）自动写一次状态页细进度，不用手动 `B.progress`；`total` 可省（→ 显示「细进度 · 墙体 × N」）；`every=2` 每 2 个对象写一次
 - `run_build.py` 跑完还会打印 `GLB_CHECK {...}`（`scripts/glb_check.py` 读 GLB 头：magic/version/length/meshes/BIN chunk）
+- **增量 / 快照 / 导入 / 转台（2026-12-24.13 新增）**：
+  - `B.open_blend(path, reset_first=True)`：用 `bpy.data.libraries.load` append 全部对象（不走 `open_mainfile`，不破坏 `bpy.context`）；若 path 正是当前打开的 .blend，会先把文件指针切到 `~/.blender-3d-builder/tmp/` 副本再 append。返回对象列表；打印 `OPEN_BLEND {...}`
+  - `B.find("前缀或子串")`：按名字找对象（增量修改定位部件）；`B.checkpoint(name, tag)`：当前场景快照存 `~/.blender-3d-builder/checkpoints/<name>_<tag>.blend`（copy=True 不改当前文件路径），供 `--from-blend` 续跑；打印 `CHECKPOINT {...}`
+  - `B.import_asset(path)`：导入 `.glb/.gltf/.obj/.fbx/.stl` → 返回新增对象；打印 `IMPORT_ASSET {...}`
+  - `B.turntable_glb(name, out_dir, frames=72, fps=24)`：全部顶层 mesh 挂到 `TT_Pivot` 空物体 → 绕 Z 0→360° 关键帧（线性）→ 导出 `<name>_turntable.glb`（带动画的 GLB，任意 glTF 查看器打开即自转）；打印 `TURNTABLE {...}`
+  - 模块 `b3d_parts`（`import b3d_parts as K`，组合件库）：`K.tree(name, cx, cy, h, base_r, leaf, snow, bulb_mats, phase, z0)` 分层圣诞树 · `K.gift_box(name, cx, cy, w, d, h, box_mat, rib_mat, yaw, z0)` 礼物盒+蝴蝶结 · `K.rivet_ring(name, cx, cy, z, ring_r, n, r, mat, dome=True)` 铆钉环 · `K.bolt_ring(name, cx, cy, z, ring_r, n, r, h, mat)` 六角螺栓环（均返回对象 list）
+- **骨骼 / 姿态 / 形态键（2026-12-24.14 新增，详见文末「骨骼绑定 · 姿态库 · 形态键动画」节）**：
+  - `import b3d_rig as R`：`R.humanoid_bones(height=1.0)` 19 骨人形骨架 · `R.skeleton(name, bones)` · `R.bind_bone(obj, arm, "UpperArm.L")` 刚体骨骼父级 · `R.bind_skin(obj, arm, mode="auto")` 蒙皮（auto 失败回退最近骨权重）· `R.pose(arm, {骨:(rx,ry,rz) 度})` · `R.apply_pose(arm,"wave")` / `R.save_pose(arm,"my")` / `R.list_poses()` 姿态库（内置 rest/relaxed/wave/cheer/point/bow/run + `~/.blender-3d-builder/poses.json`）· `R.key_pose(arm, frame, "wave")` · `R.animate(arm, [(1,"rest"),(14,"wave"),(42,"rest")], fps=24)` · `R.probe(arm)` 打印骨骼尾端世界坐标
+  - `B.add_shape_key(obj, "Squash", offset=(0,0,-0.11), scale=(1.14,1.14,0.70), center=(0,0,0.42), pick=lambda w: w.z > 0.42)` · `B.animate_shape_key(obj, "Squash", [(1,0),(8,1),(16,0)])` · `B.animate_shape_keys(obj, {"Squash": [...], "Stretch": [...]}, fps=24, frame_end=32)`；`B.finish` 的 GLB 现在带 `export_animations=True`，有形态键时自动 `export_apply=False` + `export_morph=True`，`BUILD_SUMMARY.morph` 标记
 
 ## 6. 防单次生成触顶（按优先级）
 
@@ -298,3 +323,204 @@ HS.hex_cap("CrownNut", center=(0, 0.05, 1.98), axis="Z", radius=0.23, depth=0.11
 实测（Blender 5.3.1，b3d_bridge）：上述 four 调用共创建 20 个 MESH（PortFlange + 8 rivets、6 WaistBolts、4 LegCollars ring、CrownNut），`hs_kit_test.png` 渲染成功 310,612 B；铆钉均匀成圈、螺栓清晰凸出、环箍叠层可见。
 
 参考比对补充：`D.compare_reference(..., mask_out=True)` 可把自动提取的参考剪影另存为 `<out_dir>/<tag>_ref_mask.png` 供人工检查；带阴影的 EEVEE 预览自比对 IoU 只有约 0.65–0.67（参考剪影被阴影/暗部吃掉），所以**阈值只在参考剪影干净（透明底/自带 mask）时有意义**；实拍复杂背景请传 `mask=`。
+
+---
+
+## 增量修改 · 模板库 · 批量变体 · 断点续跑 · 转台动画（2026-12-24.13 新增，均已实测）
+
+### A. 增量修改已有模型（`--from-blend`）
+适用：手上已有 `.blend`（自己上一轮交付的、或用户给的），只想挪部件/加细节/换色，不重跑整份脚本。
+1. 写 `edit_<name>.py`：**不要写 `B.reset()`**；直接 `import b3d_lib as B`（run_build 已在前面设好 `sys.path` / 环境变量并 `B.open_blend(<blend>)`）。
+   ```python
+   ga = B.find("TD_GiftA")            # 按名字前缀/子串定位（返回对象 list）
+   for o in ga: o.location.x += 0.22
+   ck = B.checkpoint("cake_tpl", "before_edit")          # 改动前先打快照，可回滚/续跑
+   K.gift_box("TD_GiftG", -0.62, -0.42, 0.16, 0.14, 0.12, new_box_mat, new_rib_mat, yaw=0.4, z0=0.645)
+   B.world(); B.frame_scene(az_deg=-26, el_deg=23, lens=55, fits=1.10)   # append 不带 world/场景相机 → 重新取景；灯光对象已随 append 进来
+   B.finish(NAME, OUT, res=(1200, 1200), samples=40)     # 输出到新目录（别覆盖源目录），名字自定
+   ```
+2. 运行：`run_build.py edit_<name>.py --name cake_edit --out-dir "<工作区>/cake-edit-demo" --from-blend "<源>/cake_tpl_scene.blend" --views none`
+3. 注意：append 载入的是**对象**（mesh/材质/灯/相机）；world 节点树与场景设置不随 append 恢复 → 重新 `B.world()` + `B.frame_scene()`；旧灯仍在，别再 `B.studio_lights()` 叠一份（会翻倍亮度）；改色用 `mat = bpy.data.materials.get("TD_Ribbon")` 改节点/或换 `o.data.materials[0]`。
+4. 实测：`cake_tpl_scene.blend`(102 obj) → edit（挪 GiftA + 加 1 个礼物盒）→ 109 obj / 104 meshes / 11 材质，CHECK pass，输出 6 个新增对象。
+
+### B. 参数化模板库（`templates/`）
+- 两个内置模板：`cake-diorama`（蛋糕雪景）、`gift-stack`（圆台礼物堆）；`run_build.py --template <名>` 等价于跑 `templates/<名>/build.py`，并注入 `B3D_SCRIPTS_DIR`、`B3D_NAME`、`B3D_OUT_DIR`、`B3D_VARIANT`。
+- 模板读 `os.environ.get("B3D_VARIANT")` 选 `THEMES` 色表；改模板/建新模板见 `templates/README.md`（新目录不需要改 run_build）。
+
+### C. 批量变体（`--variants`）
+- `--variants classic,ice`：对每个取值 `run(..., name=<name>_<v>, out_dir=<out-dir>/<v>, variant=v)`；跑完 `contact_sheet` 把各变体 `_preview.png` 拼成 `<out-dir>/<name>_sheet.png`，末行 `VARIANTS_DONE {"ok":2,"total":2,"sheet":...}`。
+- 实测 gift-stack classic+ice：76 obj/变体，CHECK pass，GLB 410 KB，拼图 1070×540。
+
+### D. 断点续跑（`B.checkpoint`）
+- `B.checkpoint("name", "tag")` → `~/.blender-3d-builder/checkpoints/name_tag.blend`（`save_as_mainfile(copy=True)`，不动当前文件与源目录）；`--from-blend <快照>` + 剩余脚本即可续跑。实测生成 `cake_tpl_before_edit.blend` 284 KB 可用。
+
+### E. 转台动画 GLB（`B.turntable_glb`）
+- 把全部顶层 mesh 挂到中心空物体 `TT_Pivot`，绕 Z 从 0 到 2π（帧 1 → frames+1，线性插值，`scene.frame_start/end=1/frames+1`，fps 写入场景），导出 `<name>_turntable.glb`（`export_apply=True`、`export_animations=True`）。
+- 实测 48 帧 24 fps：GLB 672,904 B，JSON 里 `animations:1`、目标节点 `TT_Pivot`、`children:104`（自转对任意查看器可见，不依赖相机）。
+- `unparent_after=True` 会在导出后解除父子并删 `TT_Pivot`。说明：这是「转台/自转」级动画（旋转关键帧）；骨骼绑定、姿态库、形态键动画本轮未做。
+
+### F. 资产导入
+- `B.import_asset(path)` 支持 glb/gltf（`import_scene.gltf`）、obj（`wm.obj_import`）、fbx（`import_scene.fbx`）、stl（`wm.stl_import`）；返回新增对象列表，打印 `IMPORT_ASSET {...}`。
+
+### G. 质检加深：主色比对 + 拼图 + 评审留档
+- `scripts/color_compare.py <ref.png> <render.png>`：各自量化（默认每通道 6 档，采样≤256px）取 top6 主色簇（占比+簇内平均色），对每个参考主色在渲染 top 色里找最近者，`sim = max(0, 1 - ΔRGB/120)`，`score = Σ 参考占比×sim`；`pass = score ≥ min_score(0.5)`。输出 `COLOR_COMPARE {"score":..,"pass":..,"ref_colors":[..],"render_colors":[..],"matched":[..]}`。只反映主色/色调，不判断版型。
+- `scripts/contact_sheet.py <out.png> <img...> [--cols 2] [--h 420] [--gap 10] [--badge]`：纯标准库拼网格图；`--badge` 每格左上角画序号角标（1、2、3…，accent 橙框+深底白字 3×5 位图放大）；`run_build --variants` 自动调用并带角标（序号=变体顺序，见 `CONTACT_SHEET.order` / `VARIANTS_DONE.variants`）。
+- `run_build --ref <ref.png>`：完成后追加 `REVIEW_PAIR {...}`（`<name>_review_pair.png`）与 `COLOR_COMPARE {...}`。实测 cake-diorama vs 旧蛋糕参考图 score 0.4556（模板配色更冷）→ 供判断是否要按参考图调色。
+- 评审结论留档到状态页：`python scripts/status_page.py set --review '{"verdict":"可交付","missing":["顶部压力表"],"score":0.86}'` → `status.json.task.review`，状态页显示「评审：…」一行；`--review ""` 清除；`api_set(review=dict|None)` 等价；`--new` 新任务时 review 重置。
+- 规格 JSON 模板：`references/spec_template.json`（dimensions_m / palette / parts / must_have_details / silhouette_notes / acceptance 阈值 / variants 写法）。
+
+### H. 验收阈值速查（建议）
+| 项目 | 工具 | 建议阈值 |
+|---|---|---|
+| 渲染图技术质量 | `check_render.py` | `verdict == pass`（hard fail 必须改） |
+| 主体占比/居中/贴边 | `CHECK_REPORT.metrics` | subject_frac ≥ 0.10；中心偏移 ≤ 0.15；edge_margin ≥ 0.05 |
+| 参考剪影 | `D.compare_reference`（干净剪影） | IoU ≥ 0.75 且 aspect_delta ≤ 0.08 |
+| 主色/色调 | `color_compare.py` | score ≥ 0.5（硬表面/主题色严格时可提到 0.6） |
+| GLB 结构 | `glb_check.py` | ok=true 且 meshes 数≈场景 mesh 数 |
+| 评审结论 | `status_page.py set --review` | verdict + missing 列表留档 |
+
+---
+
+## 骨骼绑定 · 姿态库 · 形态键动画（b3d_rig，2026-12-24.14 新增，已实测）
+
+模块 `scripts/b3d_rig.py`（`import b3d_rig as R`；自有 MIT）。纯 Python 下也能 import（bpy 缺失时只有数据函数可用：`humanoid_bones / POSES / load_poses / list_poses`）。
+
+### A. 骨架
+- `R.humanoid_bones(height=1.0)` → 19 骨 T-pose 人形骨架（朝 -Y，脚底 z≈0.02×height）：Hips / Spine / Chest / Neck / Head / Shoulder|UpperArm|ForeArm|Hand.{L,R} / Thigh|Shin|Foot.{L,R}（父级已按顺序排好）
+- `R.skeleton(name, bones)` → 建 Armature 对象（EDIT 模式建骨、可选 parent/connect/roll 度）；打印 `RIG_SKELETON {"bones":19,...}`
+- `R.probe(arm, ["Hand.L", ...], label="")` → 打印骨骼尾端世界坐标 `RIG_PROBE`（验证绑定/姿态方向）
+- **姿态角度约定（实测校准）**：rx+ = 手臂上抬（左右同号）/ 脊柱前倾低头 / 腿后摆；rz+ = 左臂后摆、右臂前摆；腿前摆 = rx−；肘/膝弯曲 = rx+（前臂上卷、小腿后收）
+
+### B. 绑定
+- 刚体：`R.bind_bone(obj, arm, "UpperArm.L")` —— bone parent，保持世界位置/旋转（实测绑定前后位置差 0.0，随后随手运动）。适合积木/机械角色、多部件小人。
+- 蒙皮（单网格）：`R.bind_skin(obj, arm, mode="auto")` 先试 Blender 自动权重 `ARMATURE_AUTO`（失败/无顶点组自动回退 nearest）；`mode="nearest"` 直接最近骨权重：每顶点取到各 deform 骨线段最近的 `max_infl` 根、权重 ∝ 1/d^power 归一 → 顶点组 + Armature 修改器（实测 1344 顶点圆柱：auto max_disp 0.200 / nearest 0.274，随 ForeArm.L 弯曲正常）
+- 统一入口：`R.bind(obj, arm, bone=None, **kw)`（给了 bone → 刚体，否则蒙皮）
+
+### C. 姿态库
+- 内置 `R.POSES`：`rest`（全零）/ `relaxed`（垂手）/ `wave`（单手挥）/ `cheer`（双手高举）/ `point`（右臂前指）/ `bow`（鞠躬）/ `run`（屈肘跑步）
+- 用户库 `~/.blender-3d-builder/poses.json`（同名覆盖内置）：`R.save_pose(arm, "my_pose")` 把当前姿态（非零骨 euler 度）写入；`R.load_poses(path=None)` / `R.list_poses()` 读
+- `R.apply_pose(arm, "wave")` · `R.pose(arm, {"UpperArm.L": (60,0,0)})`（角度制 XYZ 局部欧拉，`clear=True` 先归零，支持 `{"rot":.., "loc":..}`）
+
+### D. 关键帧姿态动画
+- `R.key_pose(arm, 14, "wave")`（姿态名或字典；全部骨打 rotation_euler 键，`locs={骨名:(x,y,z)}` 可选打 location 键）
+- `R.animate(arm, [(1,"rest"), (14,"wave"), (28,"cheer"), (42,"rest")], fps=24, frame_end=48)` → 一次成段并设 frame_start/end/fps，回帧 1，打印 `RIG_ANIM`
+- 预览定格：`bpy.context.scene.frame_set(14)` 再 `B.frame_scene()/B.finish()` → 预览与多视角都 Render 该帧姿态
+- 导出：`B.finish` 的 GLB 现在带 `export_animations=True` → 实测 rig-mannequin：`skins:1`（joints 19）、`animations:1`（57 通道 = 19 骨 × translation/rotation/scale）
+
+### E. 形态键（morph target）与权重动画（b3d_lib）
+- `B.add_shape_key(obj, name, offset=(0,0,0), scale=(1,1,1), center=None, radius=None, pick=None, value=0.0)`：世界坐标变形 `w' = (w-center)*scale + center + offset`；区域用 `pick(w)->bool`（或 `center + radius` 球；都不传=全部顶点）；自动补 Basis；返回 key_block，打印 `SHAPE_KEY`
+- `B.animate_shape_key(obj, "Squash", [(1,0),(8,1),(16,0)])` / `B.animate_shape_keys(obj, {"Squash": [...], "Stretch": [...]}, fps=24, frame_end=32)` → 给 `key_blocks[...].value` 打关键帧（打印 `SHAPE_ANIM`）
+- 多部件角色：先 `join` 成一个网格（五官与身体一起变形）再加键
+- **`B.finish` 行为变化**：检测到场景里有形态键 → 自动 `export_apply=False` + `export_morph=True`（否则 glTF 导出器会丢 target）；`BUILD_SUMMARY` 新增 `morph` 布尔；代价：该 GLB 里未应用的修改器不烘焙（要倒角就先 apply 修改器再加键）
+- 实测（morph-blob）：`MB_Blob` 4 个 primitive 全带 `targets`、`targetNames=['Squash','Stretch']`、`animations:1` 通道 `weights`（32 采样 0.042–1.333 s）；CHECK pass
+- 边界：同一 GLB 里骨架动画与形态键动画会导出为多条 animation（各管骨架 / 权重）
+
+### F. 模板（现已 4 个）
+- `rig-mannequin`：19 骨 + 27 部件 `bind_bone` + 姿态库动画；`--variants wave,cheer,point` 换定格姿态。实测：33 对象 / 6 材质、CHECK pass、GLB 281,160 B（skin+anim）、`--variants wave,cheer` 两变体成功 + 拼图 1070×540
+- `morph-blob`：join + 2 形态键 + 权重动画；`--variants squash,stretch,rest`。实测：5 对象、CHECK pass、GLB 194,236 B（morph targets + weights 动画）
+
+### G. 验收补充
+| 项目 | 检查 | 建议 |
+|---|---|---|
+| 骨架/蒙皮导出 | GLB JSON `skins`≥1 且 `joints`=骨数 | 有骨架的交付必须带 skin |
+| 动画 | `animations` 通道数 > 0，时间范围覆盖预期秒数 | 姿态动画 57 通道（19 骨×3）属正常 |
+| 形态键 | `meshes[].primitives[].targets` 非空 + `targetNames` 与键名一致 | `BUILD_SUMMARY.morph == true` |
+| 形态键动画 | `animations[].channels[].target.path == "weights"` | 采样数 = 关键帧区间最大值 |
+| 姿态方向 | 改过姿势后用 `R.probe` 核对手/脚/头坐标 | 或跑 `tests/test_rig.py` 符号约定回归 |
+
+---
+
+## 读图约定（多图先拼再读 · 串行 · 重试；2026-12-24.15 加入）
+
+### 背景：为什么会 `image-relay-busy`
+- 本地读图（`Read` 图片）走**图片分析排队通道**：`image-relay.config.json` 默认 `maxConcurrency: 2`（同一时刻最多处理 2 张）、`queueTimeoutMs: 30000`（排队等 30 s 超时）、`timeoutMs: 120000`（单张处理上限 2 分钟）、`maxImageDimension: 2000`。
+- 同一轮并行读多张图 / 单张图很大处理慢 / 别的会话也在大量读图 → 新请求排队超过 30 s → 报错 `image-relay-busy：图片分析排队超时，请稍后重试。`（错误标记为**可重试**，不是文件坏了，与技能包/账号无关）。
+
+### 做法（按优先级）
+1. **多图先拼一张再读**（最稳，已实测）：
+   ```bash
+   python <技能目录>/scripts/contact_sheet.py <out.png> <img1> <img2> [img3 ...] --cols 2 --h 620 --gap 12 --badge
+   # → CONTACT_SHEET {"out":..,"w":..,"h":..,"n":..,"cols":..,"rows":..,"badge":true}
+   ```
+   然后**只 `Read` 这一张**（可带 `imagePrompt` 问“每个序号格分别是什么…”）。角标 1、2、3… 对回参数顺序（从左到右、从上到下）；`contact_sheet.py` 纯标准库、只依赖 `review_pair/check_render`。
+   实测案例：手表参考图的 `crop_crown.png` + `crop_band.png` 并行读触发 busy → 拼成 `crops_sheet.png`（1376×584，`--badge`，1=表冠、2=表带）后单次读图成功并返回完整分析（红圈表冠/银色壳体/淡紫编织表带/“时长”字样）。
+2. **串行读图**：同一轮并行读图 ≤1 张；上一张返回后再读下一张。
+3. **先缩图**：长边 >1600 px 的图先压到 ≤1600 px（截屏/特写原图不必原尺寸读）；平台默认也会压到 2000 px，原图越大预处理越慢。
+4. **报 busy 就重试**：等 10–30 s 原样再读一次（可重试错误），别换工具、别改文件、别重传。
+5. **错峰**：多个会话同时批量读图时最容易排队，错开时间。
+
+### `--badge` 参数（contact_sheet.py 2026-12-24.15 新增）
+- `build_sheet(images, out, cols=2, cell_h=420, gap=10, bg=BG, badge=False)`；`badge=True` 每格图片左上角画角标：accent 橙 `(255,138,42)` 外框 + 深底 `(16,18,26)` + 白字 `(250,250,252)`，字号 `badge_scale(cell_h)=max(2, min(12, round(cell_h/22)))`（3×5 数字位图）。
+- 尺寸/排布不变（角标画在图上，不占额外空间）；`CONTACT_SHEET` 输出新增 `"badge": true|false`（变体模式另附 `"order": [变体列表]`）。
+- `run_build --variants` 自动拼的 `<name>_sheet.png` 现在自带角标：序号 1、2、3… 依次对应 `--variants` 列表顺序（见 `VARIANTS_DONE.variants`）。
+
+### 平台配置层（频繁 busy 时可调，属于部署设置）
+- 位置：账号配置目录的 `image-relay.config.json`（当前默认值见上）。可考虑 `maxConcurrency: 4`（上限 16）、`queueTimeoutMs: 90000`、`timeoutMs: 180000`、`maxImageDimension: 1500–1600`。
+- 注意：**启动配置**，改后需重启/重建运行时才生效；桌面端可能用安装模板覆盖该文件（长期生效要改模板或找管理员）；不建议切 `legacy`（主模型若无视觉能力则读图失效）。
+
+---
+
+## 规格确认门 & 改款流程（2026-12-24.16 起默认开启 · 用户选定模式 A：每次都确认）
+
+### 一、规格确认门（开工前）
+规则：读图/读需求 → 压成「规格确认卡」→ **停等用户确认** → 确认后同一回合一路做到交付。
+- **停等期间禁止**：写 `build_*.py`、调用 `run_build.py` / `blender_rpc execute_code`、`B.reset()`、修改模型文件或输出目录。状态页可 `set --stage 1 --state running --label "等待确认规格"`（表示在等确认）。
+- **免门（直接开工）**：用户在本任务内明确说过「不用确认 / 跳过确认 / 直接做 / 按默认开」；用户回复里改了数值（如「壳体厚 10，表带 20」）→ 把改动写进规格直接开工，不必二次确认。
+- 待确认项 **2–3 个封顶**：挑「最影响轮廓/比例」且「读图最不确定」的（厚度、宽度、直径、长度、配色、数量）；每项给默认值 + 1 个备选；没依据的数值标「估」。别把整张清单都抛给用户。
+- 数值用**方向词**命名：厚度 / 宽度 / 长度 / 高度 / 直径——后续「改款」直接引用这些词。
+- 状态卡 + 自检照常先发；规格确认卡紧跟在后面（同一回合只停这一次）。
+- 模式开关（写在 SKILL.md，想换随时说）：A 每次都确认（**当前**）· B 有歧义才确认 · C 口令才确认。
+
+#### 规格确认卡模板（照抄改数字）
+```
+📐 规格确认 · <对象名>
+<一句话：对象 + 风格/用途>
+• 外形：<直径/长×宽×高> ｜ <主轮廓特征>
+• 关键尺寸（单位 mm，读图估算标「估」）：
+  壳体直径 Ø44 ｜ 壳体厚度 11.5 ｜ 表带宽 22 ｜ 表冠 Ø6 ｜ 表耳到表耳 50
+• 配色/材质：银色抛光壳体 ｜ 淡紫编织表带 ｜ 红圈表冠 ｜ 黑玻璃屏
+• 待确认（不回就按默认）：
+  1) 壳体厚度 11.5 → 选 9 / 10？（默认 11.5）
+  2) 表带宽 22 → 选 20 / 24？（默认 22）
+  3) 表冠配色：红圈（默认）/ 银
+回「按默认开」或直接改数字（例：壳体厚 10）→ 我立刻开工。
+```
+
+#### 手表示例（2026-12-25 那次「侧面太宽」的教训）
+- 当时没确认：侧视厚度、表带宽全由模型自己拍 → 交付后用户回看才发现侧面比例不对 → 返工。
+- 若走门：卡里就有 `壳体厚度 11.5（估）→ 待确认：9 / 10`，用户改一个数即可，不返工。
+
+### 二、改款门（交付后二次修改）
+触发：用户说「**改款：…**」或「XX 太宽 / 太厚 / 太小 / 颜色不对」等。
+1. 先回「改款方案」小卡并等确认（用户说「直接改 / 不用确认」除外）：
+```
+✏️ 改款方案 · <对象名> v2
+• 改哪：<部件名，如 W_Case 壳体侧面>
+• 方向：厚度 ｜ 幅度：收窄 15%（11.5 → 9.8）
+• 不动：表带/屏幕/配色/机位
+• 输出：<工作区>/<name>-v2/（原交付目录不动）
+回「确认」或直接改幅度（例：收窄 20%）→ 我执行。
+```
+2. 执行两条路（优先 A）：
+   - **A. 参数化重跑（首选）**：原 build 脚本顶部有尺寸变量（或 `apply_spec` 的 spec JSON）→ 复制脚本 → 改那几个变量 → `run_build.py build_<name>_v2.py --name <name> --out-dir "<工作区>/<name>-v2"`；整份重跑，关联部件一起变。
+   - **B. 对象级增量（没有可用脚本 / 只给了 .blend）**：`run_build.py edit_<name>.py --name <name> --out-dir "<工作区>/<name>-v2" --from-blend "<原>/<name>_scene.blend"`；脚本**不写 `B.reset()`**；`B.find("W_Case")` 按前缀取一组、先 `B.checkpoint("<name>", "before_v2")`、改 `o.scale / o.location / o.dimensions` 或材质；`B.world()` + `B.frame_scene()` 重新取景；`B.finish(NAME, OUT)`。改「厚度方向」前先确认轴向：打印 `o.dimensions` / `o.location`（或 `tuple(round(v,4) for v in o.dimensions)`）再改对应轴。
+   - 改完照常看 `CHECK_REPORT` / `GLB_CHECK`（run_build 自动）→ 交付 `<name>-v2/`（新预览、新 zip）；README/交付语写一行「改款自 <源目录>：<部件> · <方向> <幅度>」。
+3. 建模时为改款留口（写脚本时的约定）：
+   - 关键尺寸集中写成顶部常量，用方向词命名：`CASE_R = 0.022; CASE_THICK = 0.0115; BAND_W = 0.022`；
+   - 部件命名带部位前缀：`W_Case_*` / `W_Band_*` / `W_Crown_*` / `W_Screen_*`（方便 `B.find` 或参数化定位）；
+   - 交付 `.blend` 时把 build 脚本一起放进目录（或 README 注明脚本名），A 路才走得通。
+4. 版本约定：改款 = 新目录 `<name>-v2/`、`-v3/`…（原目录完全不动，文件名沿用原 `<name>`）；同一目录内重跑时 `_preview_vN` 自动递增并保留最近 3 版。
+
+### 三、规格卡预算（防过度分析，2026-12-24.17 新增）
+- **背景**：2026-12-25 10:25 的新会话开场 4–5 分钟还在量图——连写 7 个 PIL/numpy 像素分析脚本（金银掩膜、直方图、包围盒）+ 多轮 crop/zoom 读图，迟迟没出规格确认卡 → 用户体感「变慢了」。
+- **硬预算（规格确认卡与改款方案卡通用）**：
+  1. **读图 ≤2 次**：参考图 1 次（用户当轮附件直接读）+ 必要时 1 张 `contact_sheet --badge` 拼图；**不要**为了「看得更清」多轮裁剪 / 放大反复 `Read`。想放大确认的细节 → 写进「待确认」交用户拍板。
+  2. **不写像素分析脚本**：PIL / numpy 掩膜、直方图、包围盒、连通域等量尺寸脚本一律不用；关键尺寸看图估一个数，标「估」，拿不准 → 待确认（默认值 + 备选）。
+  3. **时限**：从开场（自检）到发出规格确认卡 **≤1 分钟**（约 3–5 个工具步骤：env check → 读图 ≤2 → 规格卡）；环境已 READY 时 `check` 通过即可，不必反复 `selftest`。
+  4. **出卡后不回头**：卡发出后停等；用户回「按默认开 / 确认 / 改数」后直接开工，不再重新量图——除非用户指出某处不对或要求重估。
+  5. **兜底原则**：预算 > 完美估算。正确性靠「待确认」项兜底（让用户拍板），不靠像素测量。
+- **自查口令**：出卡前问自己一句——「我已经读了几次图？写了几行量图脚本？」超过预算（>2 次读图 / 写过像素分析脚本 / 超过 1 分钟）→ 立刻停手，用现有信息出卡，不确定的写进待确认。
+
+
+
+

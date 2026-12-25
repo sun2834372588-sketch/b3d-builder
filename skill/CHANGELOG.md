@@ -1,5 +1,56 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-24.18  （状态页 st-1.2：多会话 tasks 注册表 + owner 级 reset → 别的会话任务不再被清成「待命」）
+- 现象（2026-12-25 ~10:43）：用户截图里右侧状态页「当前任务」变「待命」，只剩「其他会话正在跑 taskB · 可能已结束」；原因是本会话收尾执行了全局 `status_page.py reset`，把另一会话（2026-12-25-10-25-56 做万字纹表坠/wanzi_pendant）正在跑的任务记录清成 idle（该会话 10:44+ 才重新写入）。
+- `scripts/status_page.py`：`STATUS_VERSION` st-1.1 → **st-1.2**；`status.json` 新增 `tasks = {owner: 快照}` 注册表；`api_set` 每次写入刷新本会话快照并从注册表**派生 `others`**（别的 owner、running、30 分钟内更新、按时间倒序 ≤4 条，旧残留 taskB 之类自动消失）；新增 `_snap_task / _others_from / _reset_owner`；`reset` 默认 **owner 级**（owner = `B3D_TASK_OWNER` 或当前目录名；也可 `--owner`）：只清自己；当前显示自己或已待命 → 别的会话 running 任务顶上（无 running 取 30 分钟内最近任务；再没有才回待命）；当前显示的是别人 → 显示不动；`reset --all` 或 `api_set(reset=True)`（无 owner）保留旧的全清行为；旧版 status.json 首次写入时自动把现有任务补登记进 tasks
+- `scripts/b3d_lib.py`：`_write_status` 同步刷新 `tasks[owner]` 快照（Blender 内 `B.status()/progress()` 写入也能被注册表看到，reset 后顶得回来）
+- `tests/test_status_page.py` 新增 4 例（owner reset 顶回别人 running 任务 / 不碰正在显示的别人任务 / 无 running 取最近任务 / others 由注册表派生）；全套 37 例通过
+- 文档：SKILL.md step 5 改为「`reset` 只清自己会话（别的会话自动顶上；`--all` 才全清）」+ 资源行；playbook §3 更新 `st-1.2`、owner 级 reset、tasks 注册表与教训；本次实测：自检 8/8、自检写回的 selfchk 任务 reset 后自动恢复显示另一会话的 `wanzi_pendant done`
+
+## rules_version 2026-12-24.17  （规格卡预算：防过度分析，1 分钟出卡）
+- 背景：用户 2026-12-25 10:25 新会话开场 4–5 分钟仍在量图（10:28–10:30 连写 analyze.py…analyze7.py 共 7 个 PIL/numpy 像素分析脚本 + crop/zoom 多轮读图），迟迟没出规格确认卡 → 用户反馈「变慢了」；用户同意加「规格卡预算」。
+- `SKILL.md` 业务规则新增「规格卡预算（防过度分析）」：规格确认卡 / 改款方案卡 开场→发出 ≤1 分钟、读图 ≤2 次（参考图 1 次 + 必要时 1 张拼图；禁止多轮裁剪/zoom 反复 Read）、不写像素分析脚本（PIL/numpy 掩膜/直方图/包围盒）量尺寸（估一个标「估」，拿不准进待确认）、出卡后不回头重新量图、先出卡再补充（预算 > 完美估算）；工作流程 step 1.5 末尾同步一句。
+- `references/playbook.md`「规格确认门 & 改款流程」新增「三、规格卡预算」小节：背景事实 + 5 条硬预算 + 出卡前自查口令（读了几次图？写了几行量图脚本？超了立刻用现有信息出卡）。
+- 本次只改规则文档；selfcheck 8/8（文档版本一致 .17）、tests 29 例通过；未改代码/模板/用户模型。
+
+## rules_version 2026-12-24.16  （规格确认门（每次都确认）+ 改款门（交付后二次修改））
+- 背景：用户 2026-12-25 手表模型交付后认为「侧面太宽」→ 返工；用户选定模式 A：**每次新任务开工前都要先商讨确认细节**，并要求交付后可以二次修改。
+- `SKILL.md` 工作流程新增 step「1.5 规格确认门（默认开启 · 每次都确认）」：读图 → 6–10 行「规格确认卡」→ **停等**（停等期间不写建模脚本、不执行 Blender、不 `B.reset()`）→ 用户回「按默认开 / 确认 / 改数」后同一回合一路做完；免门条件=用户说「不用确认 / 跳过确认 / 直接做」；开场第 4/6 条、step 5 交付话术同步；「开场不停车（铁律）」改为「开场不停车 + 规格确认门（唯一允许的日常停等）」。
+- `SKILL.md` 业务规则新增「改款门」：用户说「改款：…」或「XX 太宽/太厚/太小」→ 先回「改款方案」小卡等确认 → A 参数化重跑 / B `--from-blend` 对象级增量 → 输出到 `<name>-v2/` 新目录、原目录不动；方向词=厚度/宽度/长度/高度/直径。
+- `references/playbook.md` 新增「规格确认门 & 改款流程」整节：规格确认卡模板 + 手表示例（壳体厚度 11.5 待确认 9/10）、停等禁令、免门条件、2–3 项上限、改款方案卡模板、A/B 两条执行路线、为改款留口的三条脚本约定（顶部常量 / 部位前缀命名 / 随交付保留 build 脚本）、版本约定。
+- `manifest.json` 描述补充「开工前先发规格确认卡、交付后支持『改款：…』二次修改」（schema 未变）。
+- 说明：本次只改规则文档，未改任何代码/模板、未动手表模型；selfcheck 8/8（文档版本一致 .16）、tests 29 例仍通过。
+
+## rules_version 2026-12-24.15  （contact_sheet 序号角标 + 读图约定：多图先拼再读）
+- `scripts/contact_sheet.py`：新增序号角标 `--badge`（或 `build_sheet(..., badge=True)`）——每格图片左上角画 `1、2、3…`：accent 橙外框 `(255,138,42)` + 深底 `(16,18,26)` + 白字 `(250,250,252)`，3×5 数字位图放大 `badge_scale(cell_h)=max(2,min(12,round(cell_h/22)))`；新函数 `draw_badge / badge_scale / _fill`；`CONTACT_SHEET` 输出新增 `"badge"`；尺寸/排布不变
+- `scripts/run_build.py`：`--variants` 自动拼的 `<name>_sheet.png` 带角标（序号=变体顺序），`CONTACT_SHEET` 附 `"order": [变体列表]`
+- 读图约定写入 SKILL.md 业务规则 + playbook 新节「读图约定（多图先拼再读 · 串行 · 重试）」：多图先拼一张带 `--badge` 的图只读这一张（1 次读图代替 N 次）；同一轮并行读图 ≤1 张；单张长边 ≤1600 px；`image-relay-busy`（排队超时，可重试）等 10–30 s 原样重试；附平台配置层说明（`image-relay.config.json` 默认 `maxConcurrency 2 / queueTimeoutMs 30000 / timeoutMs 120000 / maxImageDimension 2000`；属启动配置、桌面端可能被模板覆盖、不建议切 legacy）
+- `tests/test_misc.py`：新增 `test_badge_drawn_without_changing_layout`（画布尺寸不变、两格 accent 外框位置、白字像素存在、主体中心像素不被角标覆盖）与 `test_draw_badge_digits`；全套 `run_tests.py` 29 例全过
+- 实测：手表参考图 `refs/crop_crown.png` + `refs/crop_band.png` 并行读曾触发 `image-relay-busy`；用 `contact_sheet.py … --cols 2 --h 560 --gap 12 --badge` 拼成 `refs/crops_sheet.png`（1376×584，1=表冠、2=表带）后单次读图成功并返回完整分析（红圈表冠 / 银色壳体 / 淡紫编织表带 / 屏幕“时长”字样）
+- 文档：SKILL.md 版本与资源行（contact_sheet `--badge`）、playbook 配套版本与 §质检「G」行同步
+
+## rules_version 2026-12-24.14  （骨骼绑定 · 姿态库 · 形态键动画）
+- 新增自有 MIT `scripts/b3d_rig.py`：`humanoid_bones(height)`（19 骨 T-pose 人形骨架，朝 -Y）、`skeleton(name, bones)`、`bind_bone`（刚体 bone parent，实测绑定前后世界位置差 0.0）、`bind_skin(obj, arm, mode="auto"|"nearest")`（自动权重失败自动回退最近骨权重 + Armature 修改器；实测 1344 顶点圆柱 auto max_disp 0.200 / nearest 0.274）、`bind` 统一入口、`pose(arm, rots)`（角度制 XYZ）、`apply_pose` / `save_pose` / `load_poses` / `list_poses`（内置 `POSES`：rest/relaxed/wave/cheer/point/bow/run + 用户库 `~/.blender-3d-builder/poses.json`）、`key_pose`、`animate(arm, seq, fps, frame_end)`、`probe`（打印骨骼尾端世界坐标）。模块在无 bpy 的纯 Python 环境可 import（数据函数可用）。姿态符号约定经 probe 实测：rx+ 抬臂/脊柱前倾/腿后摆；rz+ 左臂后摆、右臂前摆；腿前摆 rx−
+- `scripts/b3d_lib.py` 新增形态键：`add_shape_key(obj, name, offset, scale, center, radius, pick, value)`（世界坐标变形 w'=(w-center)*scale+center+offset，区域 pick(w)/球/全部，自动补 Basis，打印 `SHAPE_KEY`）、`animate_shape_key(obj, key, keys)`、`animate_shape_keys(obj, spec, fps, frame_end)`（打印 `SHAPE_ANIM`）
+- `scripts/b3d_lib.py` `finish()`：GLB 导出改为 `export_apply=not has_morph, export_animations=True, export_morph=True`；`BUILD_SUMMARY` 新增 `morph` 布尔（有形态键时不 apply 修改器以保留 morph target；骨架/形态键动画随 GLB 导出）
+- 新增模板 `templates/rig-mannequin/`（33 对象：19 骨 + 27 部件 bind_bone + 姿态库动画 rest→姿态→cheer→rest，`B3D_VARIANT` 选定格姿态）与 `templates/morph-blob/`（五官 join 进身体 + Squash/Stretch 形态键 + weights 动画，`B3D_VARIANT` 选预览帧）；`templates/README.md` 更新
+- 测试：新增 `tests/test_rig.py`（骨架结构/缩放对称/父序、内置姿态合法性与方向符号回归、用户姿态库合并/坏文件容错）；全套 `run_tests.py` 27 例全过
+- 实测（Blender 5.3.1 / EEVEE / bridge 9877）：`--template rig-mannequin` → 33 对象 / 6 材质 / CHECK pass / GLB 281,160 B：`skins:1`（joints 19）、`animations:1`（57 通道 = 19 骨 × T/R/S）；`--variants wave,cheer` 两变体成功 + 拼图 1070×540；`--template morph-blob` → CHECK pass / GLB 194,236 B：4 primitives 全带 targets、`targetNames=['Squash','Stretch']`、`animations:1` 通道 `weights`（32 采样 0.042–1.333 s）、`morph=true`
+- 边界：形态键 GLB 不烘焙未应用的修改器（先 apply 再加键）；骨架动画与形态键动画在 GLB 中为多条 animation；`--from-blend` 不会载入源文件骨架动画以外的旧动作（append 仅对象）；骨骼库仅 1 套 19 骨人形 + 用户自定义 bones 列表
+- 文档：playbook 新增「骨骼绑定 · 姿态库 · 形态键动画」整节（含验收补充表）+ §5 速查；SKILL.md 工作流程/公共库/资源同步；`references/examples.md` 追加实测行；`manifest.json` 描述更新（schema 未变）
+
+## rules_version 2026-12-24.13  （增量修改 · 模板库 · 批量变体 · 转台动画 · 主色验收 · 评审留档）
+- `scripts/b3d_lib.py` 新增：`open_blend(path, reset_first=True)`（`bpy.data.libraries.load` append，不走 `open_mainfile`；源=当前文件时先把文件指针切到 `~/.blender-3d-builder/tmp/` 副本，否则 Blender 报 "Cannot load from the current blend file"）、`find`、`checkpoint`（`save_as_mainfile(copy=True)` → `~/.blender-3d-builder/checkpoints/<name>_<tag>.blend`）、`import_asset`（glb/gltf/obj/fbx/stl）、`turntable_glb`（顶层 mesh 挂 `TT_Pivot` 绕 Z 0→2π 线性关键帧，导出带动画 `<name>_turntable.glb`）
+- 新增 `scripts/b3d_parts.py` 组合件库：`tree`（4 层波浪树 + 雪帽 + 彩灯，`z0` 可选）、`gift_box`、`rivet_ring`、`bolt_ring`
+- 新增 `templates/`：`cake-diorama`、`gift-stack`（各 build.py + README + 顶层 README；读 `B3D_VARIANT` 切 THEMES，支持 `--variants`）
+- `scripts/run_build.py`：新增 `--template`、`--variants`（逐变体输出到 `<out>/<v>/` 并 `contact_sheet` 拼 `<name>_sheet.png` → `CONTACT_SHEET` / `VARIANTS_DONE`）、`--from-blend`（前缀注入 `_B.open_blend`；同时注入 `B3D_SCRIPTS_DIR`/`B3D_OUT_DIR`/`B3D_NAME`/`B3D_VARIANT`）、`--ref`（追加 `REVIEW_PAIR` + `COLOR_COMPARE`）
+- 新增 `scripts/contact_sheet.py`（纯标准库网格拼图）、`scripts/color_compare.py`（主色簇加权匹配 → `COLOR_COMPARE {"score","pass","ref_colors","render_colors","matched"}`）
+- `scripts/status_page.py`：新增 `review` 字段（`api_set(review=...)`、`set --review '<json>'`、`--review ""` 清除、页面「评审：…」行、`_signature` 含 review）
+- 文档：`references/spec_template.json` 规格模板；`references/playbook.md` 新增「增量修改·模板库·批量变体·断点续跑·转台动画」大节 + 验收阈值表 + §4/§5 更新；`SKILL.md` 工作流程/资源更新；`references/examples.md` 新增 3 行实测样例；`manifest.json` 描述更新（schema 未变）
+- 测试：新增 `tests/test_misc.py`（contact_sheet / color_compare / glb_check / mailbox / backup / status review）；全套 `run_tests.py` 21 例全过
+- 实测（Blender 5.3.1 / EEVEE / bridge 9877）：gift-stack `--variants classic,ice`（76 obj/变体、GLB 410 KB、两变体 CHECK pass、拼图 1070×540）；cake-diorama `--ref`（102 obj、GLB 646 KB、`COLOR_COMPARE` 0.4556）；`--from-blend` 增量（102→109 obj、CHECK pass、快照 284 KB、`cake_edit_turntable.glb` 672,904 B，动画 1 条指向 `TT_Pivot` / children 104）
+- 未做（边界）：骨骼绑定/姿态库/形态键动画、产物面板直推（无平台 API）、模板仅 2 个
+
 ## rules_version 2026-12-24.12  （硬表面积木 b3d_hardsurface + compare_reference mask_out）
 - 修：`references/playbook.md` 第 4 行「配套版本」仍写 2026-12-24.11 → 同步为 2026-12-24.12（selfcheck `_doc_version_info` 复验通过）
 - 新增自有 MIT `scripts/b3d_hardsurface.py`：`annulus / flange_ring / bolt_ring / collar_stack / hex_cap` 硬表面细节积木（法兰+均匀铆钉、径向/平面螺栓圈、环箍叠层、六角帽）；SKILL.md 硬表面约定与 playbook 新增使用说明

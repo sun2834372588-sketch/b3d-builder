@@ -50,8 +50,22 @@ def _read_status():
         return {}
 
 
+_SNAP_KEYS = ("state", "stage", "total", "label", "detail", "name", "startedAt", "updated",
+              "elapsed", "sub", "summary", "review", "outDir", "owner")
+
+
 def _write_status(d):
     try:
+        # 多会话（status_page st-1.2）：同步刷新本会话在 tasks 注册表里的快照 → 别的会话 reset 后本会话任务还能顶回「当前任务」
+        if isinstance(d, dict) and d.get("owner"):
+            try:
+                tasks = dict(d.get("tasks") or {})
+                snap = {k: d.get(k) for k in _SNAP_KEYS if k in d}
+                snap["log"] = list(d.get("log") or [])
+                tasks[d["owner"]] = snap
+                d["tasks"] = tasks
+            except Exception:  # noqa: BLE001
+                pass
         os.makedirs(os.path.dirname(STATUS_FILE), exist_ok=True)
         tmp = STATUS_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
@@ -750,9 +764,12 @@ def finish(name, out_dir, res=(1200, 1200), samples=64, exposure=0.0, glb=True,
         status(stage=5, state="running", label="导出 GLB", detail="%s.glb" % name, log="渲染完成 %.1fs" % render_sec)
 
     glb_ok = True
+    has_morph = any(o.type == 'MESH' and o.data.shape_keys for o in bpy.context.scene.objects)
     if glb:
         try:
-            bpy.ops.export_scene.gltf(filepath=glb_path, export_format='GLB', export_apply=True, use_selection=False)
+            # 有形态键时不能 Apply Modifiers（会丢 morph target）；骨架/形态键动画随 GLB 一并导出
+            bpy.ops.export_scene.gltf(filepath=glb_path, export_format='GLB', export_apply=not has_morph, use_selection=False,
+                                      export_animations=True, export_morph=True)
         except Exception as e:  # noqa: BLE001
             glb_ok = False
             print("GLB export error:", e)
@@ -812,6 +829,7 @@ def finish(name, out_dir, res=(1200, 1200), samples=64, exposure=0.0, glb=True,
         "materials": len(bpy.data.materials), "engine": scene.render.engine, "render_sec": render_sec,
         "res": list(res), "version": ver,
         "blend_bytes": _sz(blend), "png_bytes": _sz(png), "glb_bytes": _sz(glb_path), "glb_ok": glb_ok,
+        "morph": bool(has_morph),
         "views": [os.path.basename(v) for v in view_files],
     }
 
@@ -859,3 +877,193 @@ def finish(name, out_dir, res=(1200, 1200), samples=64, exposure=0.0, glb=True,
 
     return {"blend": blend, "png": png, "glb": glb_path, "version_png": version_png, "zip": zip_path,
             "views": view_files, "render_sec": render_sec, "summary": summary}
+
+
+# --------------------------------------------------------------------------- incremental / checkpoint / import / turntable
+def open_blend(path, reset_first=True):
+    """增量修改入口：从已有 .blend append 全部对象（不用 open_mainfile，不破坏 bpy.context）。
+    reset_first=True 先清空当前场景；False 则叠加到当前场景。返回载入的对象列表。"""
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+    # Blender 不允许从「当前已打开的 .blend」append：先把当前文件指针切到临时副本（原文件内容不动）
+    try:
+        cur = os.path.normcase(os.path.abspath(bpy.data.filepath)) if bpy.data.filepath else ""
+        if cur == os.path.normcase(os.path.abspath(path)):
+            tmpdir = os.path.join(os.path.expanduser("~"), ".blender-3d-builder", "tmp")
+            os.makedirs(tmpdir, exist_ok=True)
+            tmp = os.path.join(tmpdir, "current_%s.blend" % time.strftime("%H%M%S"))
+            bpy.ops.wm.save_as_mainfile(filepath=tmp)
+    except Exception as e:  # noqa: BLE001
+        print("open_blend switch-current skipped:", e)
+    if reset_first:
+        reset()
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = list(src.objects)
+    objs = [o for o in dst.objects if o is not None]
+    root = bpy.context.scene.collection
+    for o in objs:
+        try:
+            if o.name not in root.objects:
+                root.objects.link(o)
+        except Exception as e:  # noqa: BLE001
+            print("open_blend link skipped:", o.name, e)
+    print("OPEN_BLEND " + json.dumps({"path": path, "objects": len(objs), "meshes": len(bpy.data.meshes)}, ensure_ascii=False))
+    return objs
+
+
+def find(objs_or_prefix):
+    """按名字前缀/子串找对象（open_blend 后定位要改的部件）。返回列表。"""
+    s = str(objs_or_prefix)
+    return [o for o in bpy.data.objects if o.name == s or o.name.startswith(s) or s in o.name]
+
+
+def checkpoint(name=None, tag="", out_dir=None):
+    """断点快照：把当前场景 copy 存为 <dir>/<name>_<tag>.blend（不改变当前文件路径）。
+    续做：run_build.py <edit.py> --from-blend <快照路径>。返回快照路径。"""
+    d = out_dir or os.path.join(os.path.expanduser("~"), ".blender-3d-builder", "checkpoints")
+    os.makedirs(d, exist_ok=True)
+    tag = tag or time.strftime("%H%M%S")
+    path = os.path.join(d, "%s_%s.blend" % (name or "ckpt", tag))
+    bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
+    print("CHECKPOINT " + json.dumps({"path": path, "objects": len(bpy.data.objects)}, ensure_ascii=False))
+    return path
+
+
+def import_asset(path):
+    """导入外部 3D 资产：.glb/.gltf、.obj、.fbx、.stl。返回新增对象列表（打印 IMPORT_ASSET 回执）。"""
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+    before = {o.name for o in bpy.data.objects}
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".glb", ".gltf"):
+        bpy.ops.import_scene.gltf(filepath=path)
+    elif ext == ".obj":
+        bpy.ops.wm.obj_import(filepath=path)
+    elif ext == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=path)
+    elif ext == ".stl":
+        bpy.ops.wm.stl_import(filepath=path)
+    else:
+        raise ValueError("unsupported asset: " + ext)
+    new = [o for o in bpy.data.objects if o.name not in before]
+    print("IMPORT_ASSET " + json.dumps({"path": path, "objects": len(new), "names": [o.name for o in new[:8]]}, ensure_ascii=False))
+    return new
+
+
+def turntable_glb(name, out_dir=None, frames=72, fps=24, unparent_after=False):
+    """转台动画：把全部顶层 mesh 挂到中心空物体 TT_Pivot，TT_Pivot 绕 Z 匀速转 360° → 导出带动画的
+    <name>_turntable.glb（任意 glTF 查看器打开即看到模型自转，不依赖相机）。打印 TURNTABLE 回执。"""
+    scene = bpy.context.scene
+    mn, mx = scene_bounds()
+    center = (mn + mx) / 2.0
+    piv = bpy.data.objects.new("TT_Pivot", None)
+    scene.collection.objects.link(piv)
+    piv.location = center
+    inv = Matrix.Translation(-Vector(center))
+    kids = [o for o in scene.objects if o.type == 'MESH' and o.parent is None]
+    for o in kids:
+        o.parent = piv
+        o.matrix_parent_inverse = inv
+    old = None
+    try:
+        old = bpy.context.preferences.edit.keyframe_new_interpolation_type
+        bpy.context.preferences.edit.keyframe_new_interpolation_type = 'LINEAR'
+    except Exception:  # noqa: BLE001
+        pass
+    scene.frame_start, scene.frame_end = 1, frames + 1
+    scene.render.fps = fps
+    piv.rotation_euler = (0.0, 0.0, 0.0)
+    piv.keyframe_insert("rotation_euler", index=2, frame=1)
+    piv.rotation_euler = (0.0, 0.0, 2.0 * math.pi)
+    piv.keyframe_insert("rotation_euler", index=2, frame=frames + 1)
+    if old is not None:
+        try:
+            bpy.context.preferences.edit.keyframe_new_interpolation_type = old
+        except Exception:  # noqa: BLE001
+            pass
+    scene.frame_set(1)
+    out_dir = out_dir or os.path.join(os.path.expanduser("~"), "b3d_out", name or "model")
+    os.makedirs(out_dir, exist_ok=True)
+    glb = os.path.join(out_dir, "%s_turntable.glb" % (name or "model"))
+    bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_apply=True, use_selection=False, export_animations=True)
+    if unparent_after:
+        for o in kids:
+            mw = o.matrix_world.copy()
+            o.parent = None
+            o.matrix_world = mw
+        bpy.data.objects.remove(piv, do_unlink=True)
+    size = os.path.getsize(glb) if os.path.isfile(glb) else -1
+    print("TURNTABLE " + json.dumps({"glb": glb, "frames": frames, "fps": fps, "seconds": round(frames / float(fps or 24), 2),
+                                     "meshes": len(kids), "bytes": size}, ensure_ascii=False))
+    return glb
+
+
+# --------------------------------------------------------------------------- morph targets / shape key animation
+def add_shape_key(obj, name, offset=(0.0, 0.0, 0.0), scale=(1.0, 1.0, 1.0), center=None, radius=None, pick=None, value=0.0):
+    """给 obj 加形态键（glTF morph target）：只变形「区域」内的顶点，世界坐标 w' = (w-center)*scale + center + offset。
+    区域：pick(w)→bool（最灵活）或 center+radius（球）；都不传 = 全部顶点。center 缺省 = obj 世界包围盒中心（scale 基准）。
+    自动补 Basis 键；value 为初始权重（0..1）。返回 key_block；打印 SHAPE_KEY {...}。"""
+    mesh = obj.data
+    if not mesh.shape_keys:
+        obj.shape_key_add(name="Basis", from_mix=False)
+    kb = obj.shape_key_add(name=name, from_mix=False)
+    kb.value = float(value)
+    mw = obj.matrix_world.copy()
+    inv = mw.inverted()
+    wco = [mw @ v.co for v in mesh.vertices]
+    if center is None:
+        xs = [p.x for p in wco]
+        ys = [p.y for p in wco]
+        zs = [p.z for p in wco]
+        c = Vector(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, (min(zs) + max(zs)) / 2.0))
+    else:
+        c = Vector(center)
+    sx, sy, sz = scale
+    ox, oy, oz = offset
+    r2 = (radius * radius) if radius else None
+    n = 0
+    for i, w in enumerate(wco):
+        if pick is not None and not pick(w):
+            continue
+        if r2 is not None and (w - c).length_squared > r2:
+            continue
+        nw = Vector(((w.x - c.x) * sx + c.x + ox, (w.y - c.y) * sy + c.y + oy, (w.z - c.z) * sz + c.z + oz))
+        kb.data[i].co = inv @ nw
+        n += 1
+    print("SHAPE_KEY " + json.dumps({"object": obj.name, "key": name, "verts": n, "radius": radius}, ensure_ascii=False))
+    return kb
+
+
+def animate_shape_key(obj, key, keys, frame_end=None, fps=None):
+    """给形态键 value 打关键帧：keys=[(frame, value), ...]；返回 key_block（glTF 导出为 morph weights 动画）。"""
+    sk = obj.data.shape_keys
+    kb = sk.key_blocks.get(key) if sk else None
+    if kb is None:
+        raise KeyError("no shape key %r on %s" % (key, obj.name))
+    for f, v in keys:
+        kb.value = float(v)
+        kb.keyframe_insert("value", frame=int(f))
+    scene = bpy.context.scene
+    last = max(int(f) for f, _ in keys)
+    first = min(int(f) for f, _ in keys)
+    scene.frame_start = min(int(scene.frame_start or 1), first)
+    scene.frame_end = int(frame_end or max(int(scene.frame_end or 1), last))
+    if fps:
+        scene.render.fps = int(fps)
+    print("SHAPE_ANIM " + json.dumps({"object": obj.name, "key": key, "keys": len(keys), "frames": [first, last]}, ensure_ascii=False))
+    return kb
+
+
+def animate_shape_keys(obj, spec, frame_end=None, fps=None):
+    """多形态键动画一次打：spec={键名: [(frame, value), ...], ...}。"""
+    last = None
+    out = {}
+    for k, keys in spec.items():
+        out[k] = animate_shape_key(obj, k, keys, frame_end=None, fps=fps)
+        last = max(last or 1, max(int(f) for f, _ in keys))
+    if frame_end or last:
+        bpy.context.scene.frame_end = int(frame_end or max(int(bpy.context.scene.frame_end or 1), last))
+    bpy.context.scene.frame_set(bpy.context.scene.frame_start or 1)
+    return out

@@ -67,6 +67,43 @@ class StatusPageTaskTests(unittest.TestCase):
         self.assertEqual(len(t["history"]), 1)   # new 时把旧任务压进 history：t1
         self.assertEqual(len(t["others"]), 1)    # t1 的 owner 是 sA
 
+    def test_owner_reset_restores_other_running_task(self):
+        status_page.api_set(new=True, stage=2, state="running", label="A", name="tA", owner="sA")
+        status_page.api_set(new=True, stage=3, state="running", label="B", name="tB", owner="sB")
+        t = status_page.api_set(reset=True, owner="sB")       # sB 收尾 reset：只清 sB，sA 还在跑 → 顶上来
+        self.assertEqual((t["name"], t["owner"], t["state"], t["stage"]), ("tA", "sA", "running", 2))
+        self.assertEqual(t["others"], [])
+        self.assertNotIn("sB", t["tasks"])
+        self.assertIn("sA", t["tasks"])
+        t2 = status_page.api_set(reset=True, owner="sA")      # sA 也 reset → 无其他会话任务 → 待命（历史保留）
+        self.assertEqual((t2["state"], t2["name"]), ("idle", ""))
+
+    def test_owner_reset_does_not_touch_displayed_other_task(self):
+        status_page.api_set(new=True, stage=1, state="running", label="A", name="tA", owner="sA")
+        status_page.api_set(new=True, stage=1, state="running", label="B", name="tB", owner="sB")
+        t = status_page.api_set(reset=True, owner="sA")       # 当前显示的是 sB 的任务 → 显示不动
+        self.assertEqual(t["name"], "tB")
+        self.assertIn("sB", t["tasks"])
+        self.assertNotIn("sA", t["tasks"])
+        self.assertEqual(t["others"], [])
+
+    def test_owner_reset_after_done_falls_back_to_recent_task(self):
+        status_page.api_set(new=True, stage=1, state="running", label="A", name="tA", owner="sA")
+        status_page.api_set(stage=6, state="done", label="交付", name="tA")
+        status_page.api_set(new=True, stage=1, state="running", label="B", name="tB", owner="sB")
+        status_page.api_set(stage=6, state="done", label="交付", name="tB")
+        t = status_page.api_set(reset=True, owner="sB")       # 无 running → 取最近 30 分钟内的任务（sA done）
+        self.assertEqual((t["name"], t["owner"], t["state"]), ("tA", "sA", "done"))
+
+    def test_others_derived_from_registry_when_running(self):
+        status_page.api_set(new=True, stage=1, state="running", label="A", name="tA", owner="sA")
+        status_page.api_set(new=True, stage=1, state="running", label="B", name="tB", owner="sB")
+        t = status_page.read_task()
+        self.assertEqual([(o["name"], o["owner"], o["stage"]) for o in t["others"]], [("tA", "sA", 1)])
+        status_page.api_set(stage=4, state="done", name="tB")  # sB 完成后：sA 仍 running → 还在 others
+        t2 = status_page.read_task()
+        self.assertEqual([o["owner"] for o in t2["others"]], ["sA"])
+
     def test_sub_and_signature(self):
         status_page.api_set(new=True, stage=1, state="running", label="a", name="t1", owner="sA")
         status_page.api_set(sub={"done": 1, "total": 4, "text": "窗格"})

@@ -40,3 +40,26 @@
 3. 影棚三件套（灯、相机、地面）+ EEVEE + 三文件输出 + BUILD_SUMMARY
 4. 渲染回看 → 对照参考图列问题 → 一次改完重跑（≤3 轮）
 5. 交付：预览图 + 文件清单 + 边界说明 + 可继续方向
+
+---
+
+## 新增已验证样例（2026-12-24.13 · 模板 / 变体 / 增量 / 转台 / 对照）
+
+| 样例 | 工作区产物 | 命令 | 规模 | 结果 |
+|---|---|---|---|---|
+| gift-stack 变体 ×2 | `gift-stack-demo/classic/`、`gift-stack-demo/ice/`、`gift-stack-demo/gifts_sheet.png` | `run_build.py --template gift-stack --name gifts --out-dir ... --variants classic,ice` | 每变体 76 obj / 72 meshes / 9 材质 | 两变体 CHECK pass、GLB ok(410 KB)、拼图 1070×540、`VARIANTS_DONE ok=2/2` |
+| cake-diorama 模板 + 参考验收 | `cake-template-demo/`（含 `cake_tpl_review_pair.png`） | `run_build.py --template cake-diorama --name cake_tpl --out-dir ... --ref ref/image.png` | 102 obj / 98 meshes / 9 材质 | CHECK pass、GLB 646,752 B、`REVIEW_PAIR` + `COLOR_COMPARE score=0.4556`（模板配色比参考图更冷，提示可调 THEMES） |
+| 增量修改 + 断点快照 + 转台动画 | `cake-edit-demo/`（`cake_edit_turntable.glb` 等 6 文件）、`~/.blender-3d-builder/checkpoints/cake_tpl_before_edit.blend` | `run_build.py edit_cake_tpl.py --name cake_edit --out-dir ... --from-blend cake-template-demo/cake_tpl_scene.blend --views none` | 102→109 obj（挪 GiftA + 新增 1 个礼物盒） | CHECK pass、GLB 671,236 B、快照 284 KB、转台 GLB 672,904 B（animations:1 → TT_Pivot，children 104） |
+
+说明：`edit_cake_tpl.py` 在本次工作区根目录，可当 `--from-blend` 增量脚本范本（不写 `B.reset()`，`B.find` 定位、`B.checkpoint` 快照、`B.world()+B.frame_scene` 重新取景、`B.finish` 输出到新目录、`B.turntable_glb` 出动画）。
+
+## 新增已验证样例（2026-12-24.14 · 骨骼绑定 / 姿态库 / 形态键动画）
+
+| 样例 | 工作区产物 | 命令 | 规模 | 结果 |
+|---|---|---|---|---|
+| rig-mannequin（骨骼+姿态库） | `rig-mannequin-demo/`；`rig-pose-variants/{wave,cheer}/` + `rig_pose_sheet.png` | `run_build.py --template rig-mannequin --name rig_demo --out-dir ...`；`--variants wave,cheer --views none` | 33 对象 = 28 meshes + 骨架(19 骨) + 3 灯 + 相机；27 部件 `bind_bone` | CHECK pass（subject_frac 0.126 / edge 0.113）、GLB 281,160 B：`skins:1` joints 19、`animations:1` 57 通道（19 骨×T/R/S）；两姿态变体 + 拼图 1070×540 |
+| morph-blob（形态键动画） | `morph-blob-demo/` | `run_build.py --template morph-blob --name blob_demo --out-dir ...` | 5 对象（身体+五官 join 成 `MB_Blob`，2 个形态键 Squash/Stretch，底座等） | CHECK pass（subject_frac 0.208）、GLB 194,236 B：4 primitives 带 targets、`targetNames=['Squash','Stretch']`、`animations:1` 通道 `weights`（32 采样 0.042–1.333 s）、`morph=true` |
+| 蒙皮实测（探针脚本） | — | `probe_skin.py`（工作区根目录） | 1344 顶点手臂圆柱 × 2 | 自动权重成功：max_disp 0.200；nearest 回退：max_disp 0.274；`bind_bone` 世界位置差 0.0 |
+
+姿态符号约定（实测）：rx+ 抬臂 / 脊柱前倾 / 腿后摆；rz+ 左臂后摆、右臂前摆；腿前摆 rx−；肘/膝弯曲 rx+。改姿态后可 `R.probe(arm)` 核对手/脚/头世界坐标，或跑 `tests/test_rig.py` 防回归。
+

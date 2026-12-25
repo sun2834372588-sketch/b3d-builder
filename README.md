@@ -66,3 +66,9 @@ python tools/sync_skill.py           # 同步并打印 ADDED / CHANGED / REMOVED
 ## 许可
 - 自有代码：MIT（根 `LICENSE`）。
 - 第三方：MIT（EL4CTEO、PracticalSwan、majidmanzarpour、TripoSR）、Apache-2.0（GroomLab）；详见 `THIRD_PARTY_NOTICES.md`。
+
+### 6. 参考照片抠图 	ools/ref_mask.py（自有 MIT；系统 Python + numpy + opencv-python）
+把非纯色背景（网格墙/照片）转成白底黑身剪影 mask 供 D.compare_reference(mask=...) 使用，并输出规格用比例数字：
+`python tools/ref_mask.py <REF_IMAGE> --out <MASK_PNG> --preview <PNG> [--rect x0,y0,x1,y1 | --margin 0.06,0.01] [--iters 5] [--fill-holes]`
+输出 `REF_MASK {"ok":true,"mask":"...","image_size":[868,1162],"bbox":[136,32,774,1150],"aspect":0.5707,"fill":0.5638,"fg_pct":39.87,"seconds":2.65}`（实测用户参考图：OpenCV GrabCut，2.65 s）。
+注意：这张参考的左侧暗部对比过低，GrabCut 只拿到亮部主连通域（漏左侧暗面），所以该 mask 只适合粗指标（bbox/aspect）；要精确剪影仍建议透明底参考图或手工修 mask。

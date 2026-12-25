@@ -9,8 +9,8 @@
       "en-US": "Blender 3D Builder"
     },
     "description": {
-      "zh-CN": "把参考图或造型想法在 Blender 里搭建成可编辑的 3D 模型，输出 .blend、.glb 与渲染预览图；开场先做首次部署与连通性测试。",
-      "en-US": "Build editable 3D models in Blender from a reference image or a styling idea; delivers .blend, .glb and a rendered preview. Starts with first-run setup and a connectivity test."
+      "zh-CN": "把参考图或造型想法在 Blender 里搭建成可编辑的 3D 模型，输出 .blend、.glb 与渲染预览图；开工前先发规格确认卡与你确认细节，交付后支持「改款：…」二次修改；支持参数化模板、批量变体、增量修改、转台动画 GLB、骨骼绑定与姿态库、形态键动画与参考图主色验收。开场先做首次部署与连通性测试。",
+      "en-US": "Build editable 3D models in Blender from a reference image or a styling idea; delivers .blend, .glb and a rendered preview. Confirms a spec card with you before modeling, supports post-delivery revisions (\"改款：…\"), parametric templates, batch variants, incremental edits, turntable-animation GLB, armature rigging with a pose library, shape-key animation and reference color checks. Starts with first-run setup and a connectivity test."
     }
   }
 }

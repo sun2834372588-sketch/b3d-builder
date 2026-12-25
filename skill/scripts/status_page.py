@@ -37,7 +37,7 @@ STATE_DIR = blender_env.STATE_DIR
 STATUS_FILE = os.path.join(STATE_DIR, "status.json")
 PID_FILE = os.path.join(STATE_DIR, "status_page.pid")
 LOG_FILE = os.path.join(STATE_DIR, "status_page.log")
-STATUS_VERSION = "st-1.1"   # 状态页自己的版本（与 SKILL.md rules_version 解耦）；/api/ping 回它 → 旧进程会被自动重启
+STATUS_VERSION = "st-1.2"   # 状态页自己的版本（与 SKILL.md rules_version 解耦）；/api/ping 回它 → 旧进程会被自动重启
 
 TOTAL_STAGES = 6
 STAGES = ["思考 · 读图分析", "开始执行 · 写入文件", "正在执行文件", "渲染预览", "导出 GLB", "交付"]
@@ -109,7 +109,7 @@ def _check_net(now):
 def _default_task():
     return {"state": "idle", "stage": 0, "total": TOTAL_STAGES, "label": "", "detail": "",
             "name": "", "log": [], "startedAt": 0, "updated": 0, "elapsed": 0,
-            "sub": None, "summary": None, "outDir": "", "history": [], "owner": "", "others": []}
+            "sub": None, "summary": None, "review": None, "outDir": "", "history": [], "owner": "", "others": [], "tasks": {}}
 
 
 def read_task():
@@ -157,18 +157,97 @@ def _push_history(task, history):
     return history[:6]
 
 
+def _snap_task(t):
+    """tasks 注册表里的单会话任务快照（不含 history / others / tasks 嵌套）"""
+    keys = ("state", "stage", "total", "label", "detail", "name", "startedAt", "updated",
+            "elapsed", "sub", "summary", "review", "outDir", "owner")
+    s = {k: t.get(k) for k in keys if k in t}
+    s["log"] = list(t.get("log") or [])
+    return s
+
+
+def _others_from(tasks, cur_owner, now, max_age=1800.0):
+    """从 tasks 注册表派生「其他会话正在跑」：别的 owner、state=running、30 分钟内更新过（按更新时间倒序，最多 4 条）"""
+    out = []
+    for own, t in (tasks or {}).items():
+        if not own or own == cur_owner or not isinstance(t, dict):
+            continue
+        if t.get("state") != "running":
+            continue
+        if now - float(t.get("updated") or 0) > max_age:
+            continue
+        out.append({"name": t.get("name"), "owner": own, "stage": t.get("stage", 0), "total": TOTAL_STAGES,
+                    "label": t.get("label", ""), "state": "running", "updated": t.get("updated", 0)})
+    out.sort(key=lambda o: -float(o.get("updated") or 0))
+    return out[:4]
+
+
+def _reset_owner(cur, owner, now):
+    """owner 级 reset（st-1.2）：只清自己会话的任务，不再把别的会话的「当前任务」清成待命。
+    - 当前显示的是自己的任务（或面板已待命）→ 注册表里其他会话最近的 running 任务顶上来；没有 running 就取最近 30 分钟内的任务；再没有才回待命。
+    - 当前显示的是别人的任务 → 显示不动，只把自己从注册表删掉。"""
+    tasks = dict(cur.get("tasks") or {})
+    tasks.pop(owner, None)
+    hist = cur.get("history") or []
+    cur_owner = cur.get("owner") or ""
+    need_pick = (cur_owner == owner) or (not cur_owner) or (cur.get("state") == "idle")
+    if not need_pick:
+        cur["tasks"] = tasks
+        cur["others"] = _others_from(tasks, cur_owner, now)
+        cur["updated"] = now
+        write_task(cur)
+        _bump()
+        return cur
+    cand = None
+    for own, t in tasks.items():
+        if not isinstance(t, dict) or t.get("state") != "running":
+            continue
+        if cand is None or float(t.get("updated") or 0) > float(cand.get("updated") or 0):
+            cand = t
+    if cand is None:
+        for own, t in tasks.items():
+            if isinstance(t, dict) and now - float(t.get("updated") or 0) <= 1800:
+                if cand is None or float(t.get("updated") or 0) > float(cand.get("updated") or 0):
+                    cand = t
+    if cand is None:
+        fresh = _default_task()
+        fresh["history"] = hist
+        fresh["others"] = _others_from(tasks, "", now)
+        fresh["tasks"] = tasks
+        fresh["updated"] = now
+        write_task(fresh)
+        _bump()
+        return fresh
+    new_cur = _default_task()
+    new_cur.update({k: v for k, v in cand.items() if k not in ("history", "others", "tasks")})
+    new_cur["history"] = hist
+    new_cur["owner"] = cand.get("owner") or new_cur.get("owner") or ""
+    new_cur["others"] = _others_from(tasks, new_cur["owner"], now)
+    new_cur["tasks"] = tasks
+    write_task(new_cur)
+    _bump()
+    return new_cur
+
+
 def api_set(new=False, stage=None, state=None, label=None, detail=None, name=None, log=None,
-            summary=None, sub="__keep__", outDir=None, reset=False, owner=None):
+            summary=None, sub="__keep__", outDir=None, reset=False, owner=None, review="__keep__"):
     """程序化更新状态（与 CLI `set` 同义；run_build.py / status_page CLI 都走这里）
     多会话隔离：owner 通常传会话标识（run_build 默认用当前工作目录名）。
     当 `new=True` 且当前任务是【别的 owner 正在跑】时，旧任务不丢——挪到 `others` 列表（页面显示「其他会话正在跑」）。"""
     cur = read_task()
     now = time.time()
+    prev_tasks = dict(cur.get("tasks") or {})
+    _old_owner = cur.get("owner") or ""
+    if _old_owner and cur.get("name") and _old_owner not in prev_tasks and cur.get("state") in ("running", "done", "error"):
+        prev_tasks[_old_owner] = _snap_task(cur)   # 旧版 status.json 没有 tasks 注册表 → 首次写入时把现有任务补登记
     if reset:
+        if owner:
+            return _reset_owner(cur, owner, now)   # st-1.2：只清自己会话 → 其他会话正在跑的任务顶上来
         fresh = _default_task()
         fresh["history"] = cur.get("history") or []
         fresh["others"] = cur.get("others") or []
         fresh["updated"] = now
+        fresh["tasks"] = {}
         write_task(fresh)
         _bump()
         return fresh
@@ -184,7 +263,7 @@ def api_set(new=False, stage=None, state=None, label=None, detail=None, name=Non
                               "total": TOTAL_STAGES, "label": cur.get("label", ""), "state": "running",
                               "updated": cur.get("updated", 0)})
             others = others[:4]
-        cur = _default_task() | {"history": hist, "others": others}
+        cur = _default_task() | {"history": hist, "others": others, "tasks": prev_tasks}
         if owner:
             cur["owner"] = owner
         if state is None:
@@ -211,6 +290,8 @@ def api_set(new=False, stage=None, state=None, label=None, detail=None, name=Non
         cur["outDir"] = outDir
     if summary is not None:
         cur["summary"] = summary
+    if review != "__keep__":
+        cur["review"] = review or None
     if sub != "__keep__":
         cur["sub"] = sub or None
     if log:
@@ -218,6 +299,14 @@ def api_set(new=False, stage=None, state=None, label=None, detail=None, name=Non
         cur["log"] = cur["log"][-14:]
     cur["total"] = TOTAL_STAGES
     cur["updated"] = now
+    # 多会话注册表（st-1.2）：每次写入都刷新本会话快照 → owner 级 reset / 新任务切换时其他会话的任务不丢
+    tasks = dict(cur.get("tasks") or {})
+    if owner and not cur.get("owner"):
+        cur["owner"] = owner
+    _key = cur.get("owner") or ""
+    tasks[_key] = _snap_task(cur)
+    cur["tasks"] = tasks
+    cur["others"] = _others_from(tasks, _key, now)
     write_task(cur)
     _bump()
     return cur
@@ -318,7 +407,7 @@ def _signature(d):
         d.get("ready"), d.get("done"),
         [(c["key"], c["ok"], c["value"]) for c in d.get("checks", [])],
         t.get("state"), t.get("stage"), t.get("label"), t.get("detail"), t.get("name"),
-        len(t.get("log") or []), t.get("sub"), t.get("summary"), t.get("updated"),
+        len(t.get("log") or []), t.get("sub"), t.get("summary"), t.get("review"), t.get("updated"),
         len(d.get("history") or []), [(o.get("name"), o.get("stale")) for o in (d.get("others") or [])],
     ], ensure_ascii=False, sort_keys=True)
 
@@ -570,10 +659,19 @@ def cmd_set(args):
     sub = "__keep__"
     if getattr(args, "sub", None) is not None:
         sub = _parse_sub(args.sub)
+    review = "__keep__"
+    if getattr(args, "review", None) is not None:
+        if not args.review.strip():
+            review = None
+        else:
+            try:
+                review = json.loads(args.review)
+            except Exception:  # noqa: BLE001
+                review = {"verdict": args.review}
     task = api_set(new=bool(getattr(args, "new", False)), stage=args.stage, state=args.state, label=args.label,
                    detail=args.detail, name=args.name, log=args.log, summary=summary, sub=sub,
                    outDir=getattr(args, "out_dir", None), reset=bool(getattr(args, "reset", False)),
-                   owner=getattr(args, "owner", None))
+                   owner=getattr(args, "owner", None), review=review)
     print(json.dumps({"status": "success", "task": task}, ensure_ascii=False))
     return 0
 
@@ -597,13 +695,16 @@ def main():
     p_set.add_argument("--name", default=None)
     p_set.add_argument("--log", default=None)
     p_set.add_argument("--summary", default=None, help="BUILD_SUMMARY 摘要 JSON 字符串")
+    p_set.add_argument("--review", default=None, help='评审结论 JSON（如 {"verdict":"可交付","missing":["..."]}）；空串清除')
     p_set.add_argument("--sub", default=None, help='细粒度进度，如 "3/10 贴窗格"（空串清除）')
     p_set.add_argument("--out-dir", dest="out_dir", default=None)
     p_set.add_argument("--owner", default=None, help="会话标识（多会话隔离用；run_build 默认传当前目录名）")
     p_set.add_argument("--new", action="store_true", help="start a fresh task record")
     p_set.add_argument("--reset", action="store_true", help="same as reset")
 
-    sub.add_parser("reset", help="reset the task panel to idle")
+    p_reset = sub.add_parser("reset", help="reset YOUR session's task to idle (other sessions' tasks are kept; --all wipes everything)")
+    p_reset.add_argument("--owner", default=None, help="会话标识（默认 env B3D_TASK_OWNER 或当前目录名）")
+    p_reset.add_argument("--all", action="store_true", help="清空全部会话的任务（旧行为，慎用）")
     sub.add_parser("card", help="print a ready-to-paste status card generated from the live state")
     p_restart = sub.add_parser("restart", help="stop (if running) and start the background server again")
     p_restart.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -623,7 +724,11 @@ def main():
     if args.cmd == "set":
         return cmd_set(args)
     if args.cmd == "reset":
-        api_set(reset=True)
+        if getattr(args, "all", False):
+            api_set(reset=True)                       # 旧行为：全部清空
+        else:
+            _own = getattr(args, "owner", None) or os.getenv("B3D_TASK_OWNER") or os.path.basename(os.getcwd())
+            api_set(reset=True, owner=_own)           # st-1.2：只清自己会话，别的会话正在跑的任务保留/顶上来
         print(json.dumps({"status": "success", "task": read_task()}, ensure_ascii=False))
         return 0
     if args.cmd == "url":
@@ -826,6 +931,7 @@ PAGE_HTML = r"""<!doctype html>
       <div class="tt" id="tsElapsed"></div>
     </div>
     <div class="detail" id="tsDetail"></div>
+    <div class="detail" id="reviewLine" style="display:none;background:#2b2413;border-color:#6b5a2a;color:#f3d98b"></div>
     <div class="subline" id="subline">
       <div class="sb"><span id="subText">正在建 0 / 0</span><span id="subPct"></span></div>
       <div class="bar"><i class="p" id="subBar" style="width:0%"></i></div>
@@ -899,6 +1005,15 @@ function render(d) {
   $("tsBarWrap").style.display = running ? "block" : "none";
   $("tsDetail").style.display = (running && t.detail) ? "block" : "none";
   $("tsDetail").textContent = t.detail || "";
+  var rv = t.review;
+  if (rv && (rv.verdict || rv.text || (rv.missing && rv.missing.length))) {
+    var rtxt = "评审：" + (rv.verdict || rv.text || "");
+    if (rv.missing && rv.missing.length) rtxt += " · 缺 " + rv.missing.join("、");
+    if (rv.verdict && rv.text) rtxt += " · " + rv.text;
+    if (rv.score !== undefined) rtxt += " · score " + rv.score;
+    $("reviewLine").style.display = "block";
+    $("reviewLine").textContent = rtxt;
+  } else { $("reviewLine").style.display = "none"; }
   var sub = (running && t.sub && (t.sub.total || t.sub.text)) ? t.sub : null;
   $("subline").style.display = sub ? "block" : "none";
   if (sub) {

@@ -1,0 +1,17 @@
+{
+  "_readme": "读图/读需求后先填这份规格（存成 spec.json），再交给 B.apply_spec(spec) 或照它写 build 脚本。字段含义见 references/playbook.md「规格 JSON 模板」。可删掉不需要的字段。",
+  "name": "my_model",
+  "summary": "一句话：主体 + 风格 + 用途（例：复古黄铜咖啡机，蒸汽朋克硬表面）",
+  "dimensions_m": {"height": 0.8, "width": 0.6, "depth": 0.45, "aspect_wh": 1.33},
+  "palette": {"primary": "#8a5a2b", "secondary": "#d9c7a8", "accent": "#c9971c", "metal": "#eec24d", "bg": "#0c1939"},
+  "parts": [
+    {"name": "Base", "qty": 1, "shape": "cyl", "size": [0.6, 0.6, 0.08], "pos": [0, 0, 0.04], "material": "primary", "notes": "底边倒角 0.02"},
+    {"name": "Body", "qty": 1, "shape": "box", "size": [0.4, 0.4, 0.6], "pos": [0, 0, 0.38], "material": "primary", "notes": ""},
+    {"name": "RivetRing", "qty": 8, "shape": "cyl", "size": [0.02, 0.02, 0.012], "pos": "ring r=0.28 z=0.08", "material": "metal", "notes": "可用 b3d_parts.rivet_ring"}
+  ],
+  "must_have_details": ["顶部黄铜压力表", "侧面散热格栅", "底座一圈铆钉"],
+  "optional_details": ["铭牌文字", "蒸汽管"],
+  "silhouette_notes": "整体上窄下宽；主体占比约 60%；左前 3/4 视角最像参考图",
+  "acceptance": {"silhouette_iou_min": 0.75, "aspect_delta_max": 0.08, "color_score_min": 0.5, "check_verdict": "pass"},
+  "variants": {"param": "theme", "values": ["classic", "ice", "gold"], "how": "模板里读 os.environ['B3D_VARIANT']"}
+}

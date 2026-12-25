@@ -39,7 +39,7 @@ def ensure_page():
 
 
 def run(script, name=None, out_dir=None, timeout=420.0, no_status=False, no_check=False,
-        owner=None, views="three"):
+        owner=None, views="three", from_blend=None, variant=None, ref=None):
     with open(script, "r", encoding="utf-8-sig") as fh:
         code = fh.read()
     name = name or os.path.splitext(os.path.basename(script))[0]
@@ -48,7 +48,19 @@ def run(script, name=None, out_dir=None, timeout=420.0, no_status=False, no_chec
     owner = owner or os.getenv("B3D_TASK_OWNER") or os.path.basename(os.getcwd())
     # 强制赋值（不是 setdefault）：命令行参数优先于环境里的残留值
     vv = "0" if (not views or str(views).lower() in ("none", "0", "off")) else str(views)
-    code = "import os as _os\n_os.environ['B3D_VIEWS'] = %r\n" % vv + code
+    pre = ["import os as _os", "_os.environ['B3D_VIEWS'] = %r" % vv,
+           "_os.environ['B3D_SCRIPTS_DIR'] = %r" % HERE,
+           "import sys as _sys", "if %r not in _sys.path: _sys.path.insert(0, %r)" % (HERE, HERE)]
+    if out_dir:
+        pre.append("_os.environ['B3D_OUT_DIR'] = %r" % os.path.abspath(out_dir))
+    pre.append("_os.environ['B3D_NAME'] = %r" % name)
+    if variant:
+        pre.append("_os.environ['B3D_VARIANT'] = %r" % variant)
+    if from_blend:
+        # 增量修改：先把已有 .blend 载入当前场景（脚本里不要再 B.reset()）
+        pre += ["import importlib as _il", "import b3d_lib as _B", "_il.reload(_B)",
+                "_B.open_blend(%r)" % os.path.abspath(from_blend)]
+    code = "\n".join(pre) + "\n" + code
 
     page_ok, url, started = ensure_page()
     if not no_status:
@@ -146,12 +158,46 @@ def run(script, name=None, out_dir=None, timeout=420.0, no_status=False, no_chec
                         print(ln)
             except Exception as exc:  # noqa: BLE001
                 print("GLB_CHECK " + json.dumps({"ok": False, "error": repr(exc)}, ensure_ascii=False))
+
+    # 参考图对照：并排拼图 + 主色比对（--ref）
+    if ref and out_dir:
+        prev = os.path.join(out_dir, name + "_preview.png")
+        if os.path.isfile(prev) and os.path.isfile(ref):
+            pair_out = os.path.join(out_dir, name + "_review_pair.png")
+            try:
+                rc = subprocess.run([sys.executable, os.path.join(HERE, "review_pair.py"), ref, prev, pair_out],
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+                if os.path.isfile(pair_out):
+                    print("REVIEW_PAIR " + json.dumps({"out": pair_out, "bytes": os.path.getsize(pair_out)}, ensure_ascii=False))
+            except Exception as exc:  # noqa: BLE001
+                print("REVIEW_PAIR " + json.dumps({"error": repr(exc)}, ensure_ascii=False))
+            try:
+                rc = subprocess.run([sys.executable, os.path.join(HERE, "color_compare.py"), ref, prev],
+                                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+                for ln in (rc.stdout or "").splitlines():
+                    if ln.startswith("COLOR_COMPARE"):
+                        print(ln[:1200])
+            except Exception as exc:  # noqa: BLE001
+                print("COLOR_COMPARE " + json.dumps({"ok": False, "error": repr(exc)}, ensure_ascii=False))
     return 0
+
+
+def _resolve(a, ap):
+    """返回 (script_path, default_name)：--template 时用技能内置 templates/<name>/build.py"""
+    if a.template:
+        script = os.path.join(os.path.dirname(HERE), "templates", a.template, "build.py")
+        if not os.path.isfile(script):
+            print("RUN_FAILED " + json.dumps({"error": "template not found: %s" % a.template}, ensure_ascii=False))
+            return None, None
+        return script, (a.name or a.template)
+    if not a.script:
+        ap.error("需要给出 build 脚本路径，或 --template <模板名>")
+    return a.script, a.name
 
 
 def main():
     ap = argparse.ArgumentParser(description="run a build_*.py in Blender (status page + auto recover + render check)")
-    ap.add_argument("script")
+    ap.add_argument("script", nargs="?", default=None)
     ap.add_argument("--name", default=None)
     ap.add_argument("--out-dir", default=None)
     ap.add_argument("--timeout", type=float, default=420.0)
@@ -159,8 +205,45 @@ def main():
     ap.add_argument("--no-check", action="store_true")
     ap.add_argument("--owner", default=None, help="会话/任务 owner（默认 env B3D_TASK_OWNER 或当前目录名）")
     ap.add_argument("--views", default="three", help='多视角: three（默认）| none')
+    ap.add_argument("--template", default=None, help="内置模板名：cake-diorama / gift-stack（用 templates/<名>/build.py）")
+    ap.add_argument("--from-blend", default=None, help="增量修改：先载入该 .blend 再执行脚本（脚本里不要 B.reset()）")
+    ap.add_argument("--variants", default=None, help="批量变体：逗号分隔的取值（注入 B3D_VARIANT，逐个输出到 <out_dir>/<v>/ 并拼 contact sheet）")
+    ap.add_argument("--ref", default=None, help="参考图：生成并排拼图 + 主色比对")
     a = ap.parse_args()
-    return run(a.script, a.name, a.out_dir, a.timeout, a.no_status, a.no_check, owner=a.owner, views=a.views)
+    script, name = _resolve(a, ap)
+    if script is None:
+        return 1
+
+    if a.variants:
+        vals = [v.strip() for v in a.variants.split(",") if v.strip()]
+        base = name
+        if base.startswith("build_"):
+            base = base[len("build_"):]
+        out_dir = a.out_dir or os.path.join(os.getcwd(), base)
+        rcs, prevs = [], []
+        for v in vals:
+            sub = os.path.join(out_dir, v)
+            rcs.append(run(script, "%s_%s" % (base, v), sub, a.timeout, a.no_status, a.no_check,
+                           owner=a.owner, views=a.views, from_blend=a.from_blend, variant=v, ref=a.ref))
+            p = os.path.join(sub, "%s_%s_preview.png" % (base, v))
+            if os.path.isfile(p):
+                prevs.append(p)
+        sheet = os.path.join(out_dir, base + "_sheet.png")
+        if prevs:
+            try:
+                import contact_sheet
+                w, h, n, cols, rows = contact_sheet.build_sheet(prevs, sheet, cols=(2 if len(prevs) <= 4 else 3), cell_h=520, badge=True)
+                print("CONTACT_SHEET " + json.dumps({"out": sheet, "w": w, "h": h, "n": n, "cols": cols, "rows": rows,
+                                                     "badge": True, "order": vals}, ensure_ascii=False))
+            except Exception as exc:  # noqa: BLE001
+                print("CONTACT_SHEET " + json.dumps({"ok": False, "error": repr(exc)}, ensure_ascii=False))
+        ok = sum(1 for r in rcs if r == 0)
+        print("VARIANTS_DONE " + json.dumps({"base": base, "variants": vals, "ok": ok, "total": len(vals),
+                                             "sheet": sheet if os.path.isfile(sheet) else None}, ensure_ascii=False))
+        return 0 if ok == len(vals) else 1
+
+    return run(script, name, a.out_dir, a.timeout, a.no_status, a.no_check, owner=a.owner, views=a.views,
+               from_blend=a.from_blend, ref=a.ref)
 
 
 if __name__ == "__main__":
