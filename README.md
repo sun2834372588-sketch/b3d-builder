@@ -74,3 +74,4 @@ python tools/sync_skill.py           # 同步并打印 ADDED / CHANGED / REMOVED
 `python tools/ref_mask.py <REF_IMAGE> --out <MASK_PNG> --preview <PNG> [--rect x0,y0,x1,y1 | --margin 0.06,0.01] [--iters 5] [--fill-holes]`
 输出 `REF_MASK {"ok":true,"mask":"...","image_size":[868,1162],"bbox":[136,32,774,1150],"aspect":0.5707,"fill":0.5638,"fg_pct":39.87,"seconds":2.65}`（实测用户参考图：OpenCV GrabCut，2.65 s）。
 注意：这张参考的左侧暗部对比过低，GrabCut 只拿到亮部主连通域（漏左侧暗面），所以该 mask 只适合粗指标（bbox/aspect）；要精确剪影仍建议透明底参考图或手工修 mask。
+- 实测（robo_dome_scene.blend，57 网格，相机 Cam）：用 GrabCut mask 跑 `D.compare_reference` → `iou 0.5107, aspect_ref 0.5707, aspect_model 0.6683, aspect_delta 0.1711 → fail`（hint: 模型偏宽/偏矮；另注意 GrabCut 漏参考照左侧暗部，IoU 为偏保守值）。GrabCut 的 kmeans 初始化有随机性，已 `cv2.setRNGSeed(1234)` 固定。

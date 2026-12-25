@@ -91,6 +91,7 @@ def run(ref, out=None, rect=None, margin=(0.06, 0.01), iters=5, fill_holes=False
         x0 = int(round(W * mx)); y0 = int(round(H * my))
         x1 = int(round(W * (1 - mx))); y1 = int(round(H * (1 - my)))
     rect_wh = (x0, y0, x1 - x0, y1 - y0)
+    cv2.setRNGSeed(1234)  # GrabCut k-means init is random; fix the seed for stable masks
     mask = np.zeros((H, W), np.uint8)
     bgd = np.zeros((1, 65), np.float64)
     fgd = np.zeros((1, 65), np.float64)
