@@ -1,5 +1,11 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-24.22  （对外文案修正：Blender 缺失可引导安装，不是「必须先装好」）
+- `SKILL.md` frontmatter：`version: 1.0.1`；`description` 的 ⚠️ 段改为「需 Windows 本机；首次使用会自动检测并引导安装 Blender 5.x（winget 自动装，或给官网下载指引；装完自动安装随包 b3d_bridge 插件并做连通性自检，之后可离线运行）；无法安装 Blender 的机器用不了；ref_mask 抠图需系统 Python+numpy+opencv」
+- `manifest.json`：`version: 1.0.1`；`catalog.description` zh-CN / en-US 同步改为「Windows 本机 + 首次自动检测并引导安装 Blender 5.x（winget 或官网指引）…无法安装 Blender 的机器用不了」
+- 原因：使用者本机没装 Blender 时，技能开场自检会报 `未找到 Blender` → 跑 `blender_env.py setup`：Windows 有 winget 时自动 `winget install --id BlenderFoundation.Blender -e`（约 300–400 MB，可能弹 UAC），随后本地装 `b3d_bridge` 插件（不联网）、启动 Blender、ping+往返自检 → READY；无 winget/失败则打印 blender.org 下载指引（建议 5.x），装好后重跑 setup 或设 `BLENDER_EXE`。旧文案「需本机已安装 Blender 5.x」偏保守，现按实际行为改写。
+- 文档版本 .22（SKILL.md = playbook 配套版本）；tests 36 例通过；selfcheck 8/8
+
 ## rules_version 2026-12-24.21  （StyleWork 上架资料补齐：对外文案 + version 字段 + 512 图标）
 - `SKILL.md` frontmatter：新增 `version: 1.0.0`；`description` 重写为对外文案（交付 .blend/.glb/预览/多视角/转台动画；规格确认卡 + 改款；模板/绑定/形态键；⚠️ 需本机已安装 Blender 5.x（Windows 为主；首次使用自动安装随包 b3d_bridge 插件；ref_mask 抠图需系统 Python+numpy+opencv））
 - `manifest.json`：新增 `version: 1.0.0`；`catalog.description` zh-CN / en-US 重写（加入 ⚠️ 需本机 Blender 5.x 前置条件与 b3d_bridge 自动安装说明）
