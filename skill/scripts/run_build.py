@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+sys.dont_write_bytecode = True  # 不写 __pycache__（桌面端会把新增 .pyc 当本地修改、拦住「更新」）
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))

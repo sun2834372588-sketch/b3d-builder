@@ -4,6 +4,8 @@ import os
 import sys
 import unittest
 
+sys.dont_write_bytecode = True  # 不写 __pycache__（桌面端会把新增 .pyc 当本地修改）
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(os.path.dirname(HERE), "scripts")
 for p in (HERE, SCRIPTS):

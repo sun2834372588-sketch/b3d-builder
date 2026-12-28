@@ -3,7 +3,7 @@
 
 用法：python selfcheck.py [--fast] [--json]     （--fast 跳过 run_build 小场景；--json 只打一行 SELFCHECK_JSON {...}）
 步骤：
-  1) py_compile：scripts/**.py + tests/**.py
+  1) compile：scripts/**.py + tests/**.py（不落盘、不写 __pycache__）
   2) blender_env.py check   → RESULT: READY
   3) blender_env.py selftest
   4) token 负向：无 token / 错 token 必须被 b3d_bridge 拒绝（unauthorized）
@@ -21,6 +21,7 @@ import shutil
 import socket
 import subprocess
 import sys
+sys.dont_write_bytecode = True  # 不写 __pycache__（桌面端会把新增 .pyc 当本地修改、拦住「更新」）
 import tempfile
 import time
 
@@ -211,16 +212,17 @@ def main():
         bad = []
         for p in py_files:
             try:
-                py_compile.compile(p, doraise=True)
+                with open(p, "rb") as _cf:
+                    compile(_cf.read(), p, "exec")
             except Exception as exc:  # noqa: BLE001
                 bad.append("%s: %r" % (os.path.basename(p), exc))
         dv_ok, dv_info = _doc_version_info()
         msg1 = "; ".join(bad)
         if dv_info:
             msg1 = (msg1 + " | " + dv_info) if msg1 else dv_info
-        rec("1/9 py_compile（%d 个文件）+ 文档版本一致" % len(py_files), (not bad) and dv_ok, msg1)
+        rec("1/9 compile（%d 个文件）+ 文档版本一致" % len(py_files), (not bad) and dv_ok, msg1)
     except Exception as exc:  # noqa: BLE001
-        rec("1/9 py_compile + 文档版本", False, repr(exc))
+        rec("1/9 compile + 文档版本", False, repr(exc))
 
     # 2) check
     rc, out = _run([PY, os.path.join(HERE, "blender_env.py"), "check"], timeout=300)

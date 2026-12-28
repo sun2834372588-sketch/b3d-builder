@@ -421,6 +421,8 @@ class B3DBridgeServer:
         namespace = {"__name__": "__main__", "__builtins__": __builtins__}
 
         def go():
+            import sys as _sys
+            _sys.dont_write_bytecode = True  # 不在技能目录生成 __pycache__（桌面端会把新增 .pyc 当本地修改）
             with contextlib.redirect_stdout(out):
                 exec(compile(code, "<b3d_bridge>", "exec"), namespace)
 

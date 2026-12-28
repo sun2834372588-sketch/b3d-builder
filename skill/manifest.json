@@ -1,6 +1,6 @@
 {
   "id": "blender-3d-builder",
-  "version": "1.1.9",
+  "version": "1.1.10",
   "dependencies": [],
   "deferredTools": [],
   "catalog": {
@@ -10,8 +10,8 @@
       "en-US": "3D Modeling, Fully Managed"
     },
     "description": {
-      "zh-CN": "在 Blender 里把参考图或一句话变成可编辑 3D 模型：规格确认 → 自动建模 → 质检对版 → 交付 .blend / .glb / 预览与多视角图 / 转台动画 / 骨骼绑定与形态键动画；内置 4 套参数化模板、批量变体与「改款：…」二次精修。⚠️ 需 Windows 本机；首次使用自动检测并引导安装 Blender 5.x（winget 或官网，联网安装前先征得同意）与随包 b3d_bridge 插件，之后离线运行；无法安装 Blender 的机器用不了。",
-      "en-US": "Turn a reference image or one sentence into an editable 3D model in Blender: spec confirmation → automatic build → QA → delivery of .blend / .glb / renders / multi-view / turntable animation / rig + shape-key animation. Ships 4 parametric templates, batch variants and quick revisions. ⚠️ Windows host; on first use it detects and guides installing Blender 5.x (winget or download link, asking first before any online install) plus the bundled b3d_bridge add-on, then runs offline. Machines that cannot install Blender are not supported."
+      "zh-CN": "在 Blender 里把参考图或一句话变成可编辑 3D 模型：规格确认 → 自动建模 → 质检对版 → 交付 .blend / .glb / 预览与多视角图 / 转台动画 / 骨骼绑定与形态键动画；内置 4 套参数化模板、批量变体与「改款：…」二次精修。⚠️ 需 Windows 本机；首次使用自动检测并引导安装 Blender 5.x（winget 或官网，联网安装前先征得同意）与随包 b3d_bridge 插件，之后离线运行；无法安装 Blender 的机器用不了；技能包问题可加 QQ 198038087 反馈。",
+      "en-US": "Turn a reference image or one sentence into an editable 3D model in Blender: spec confirmation → automatic build → QA → delivery of .blend / .glb / renders / multi-view / turntable animation / rig + shape-key animation. Ships 4 parametric templates, batch variants and quick revisions. ⚠️ Windows host; on first use it detects and guides installing Blender 5.x (winget or download link, asking first before any online install) plus the bundled b3d_bridge add-on, then runs offline. Machines that cannot install Blender are not supported; for skill-package issues, contact QQ 198038087."
     }
   }
 }

@@ -25,6 +25,7 @@ import json
 import os
 import socket
 import sys
+sys.dont_write_bytecode = True  # 不写 __pycache__（桌面端会把新增 .pyc 当本地修改、拦住「更新」）
 import time
 
 HOST = os.getenv("BLENDER_HOST", "127.0.0.1")

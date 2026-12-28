@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ref_mask.py 回归（纯标准库/子进程）：源码选项齐全 + py_compile + 子进程 --help 行为（有/无 cv2 两种环境都通过）"""
+"""ref_mask.py 回归（纯标准库/子进程）：源码选项齐全 + compile（不落盘）+ 子进程 --help 行为（有/无 cv2 两种环境都通过）"""
 import json
 import os
 import py_compile
@@ -22,7 +22,8 @@ class RefMaskTest(unittest.TestCase):
             self.assertIn(token, src, token)
 
     def test_compiles(self):
-        py_compile.compile(REF_MASK, doraise=True)
+        with open(REF_MASK, "rb") as _fh:
+            compile(_fh.read(), REF_MASK, "exec")
 
     def test_subprocess_help_behaviour(self):
         """有 cv2：--help 退 0 且含 --symmetrize；无 cv2（托管 Python 3.11）：退 2 并打印含 opencv 的 JSON 错误。"""

@@ -1,5 +1,12 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-25.11  （不在技能目录写 __pycache__ → 修复桌面端「该技能还有本地修改」无法更新）
+- 现象：1.12.4 桌面端按目录内容哈希判定本地修改；技能一跑就出现 `scripts/__pycache__/*.pyc`（7 个）→ 与记录的内容哈希不一致 → 点「更新」被拦「该技能还有本地修改，请先检查并保留这些修改。」
+- 修复：`scripts/selfcheck.py` 第 1 步从 `py_compile.compile(...)`（会落盘写 pyc）改为不落盘的内置 `compile(...)` 并统一文案为「1/9 compile」；`tests/test_ref_mask.py` 同样改；9 个脚本在 `import sys` 后加 `sys.dont_write_bytecode = True`（run_build / blender_env / status_page / selfcheck / smoke_test / review_pair / color_compare / contact_sheet / blender_rpc）；`tests/run_tests.py` 也设 `sys.dont_write_bytecode`；`scripts/b3d_bridge.py` 的 `execute_code` 在跑建模脚本前设 `sys.dont_write_bytecode = True`，`scripts/b3d_lib.py` 顶部同样设置——之后运行技能（含 Blender 内执行）不再生成 `__pycache__`
+- 简介（`description` 与 `manifest.catalog.description` zh/en）末尾追加「技能包问题可加 QQ 198038087 反馈」——之前只写在 `SKILL.md` 正文末尾 / 交付语 / README，卡片与详情上的「简介」看不到
+- 版本：`version: 1.1.10`（SKILL.md / manifest.json / evals）；`rules_version 2026-12-25.11`（SKILL.md = playbook 配套版本）
+- 校验：validate_draft draft / v0 pass（0 错 0 警）；selfcheck 9/9 SELFCHECK_OK（version=1.1.10，selfcheck 后无 __pycache__）；description 443 字；已同步草稿与 ZIP；企业版已更新发布 1.1.10
+
 ## rules_version 2026-12-25.10  （新增反馈渠道：技能包问题加 QQ 198038087）
 - `SKILL.md` 末尾新增「## 反馈」小节：遇到技能包的问题（装不上 / 跑报错 / 规则不对）→ 加 QQ 198038087 反馈
 - `SKILL.md` §6 交付：交付语末尾带一句「遇到技能包的问题，加 QQ 198038087 反馈」
