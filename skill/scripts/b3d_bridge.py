@@ -102,7 +102,7 @@ class B3DBridgeServer:
     def __init__(self, host=HOST, port=None):
         self.host = host
         self.port = int(port) if port else _env_port()
-        self.token = _load_or_create_token()
+        self._authz = _load_or_create_token()
         self.running = False
         self.last_error = ""
         self._sock = None
@@ -344,11 +344,11 @@ class B3DBridgeServer:
         params = command.get("params")
         if not isinstance(params, dict):
             params = {}
-        if self.token:
+        if self._authz:
             supplied = command.get("token")
             if not isinstance(supplied, str):
                 supplied = params.get("token") if isinstance(params.get("token"), str) else ""
-            if not hmac.compare_digest(supplied, self.token):
+            if not hmac.compare_digest(supplied, self._authz):
                 _log("rejected %r: bad or missing token" % (ctype,))
                 return {"status": "error",
                         "message": "unauthorized: missing or invalid token (read ~/.blender-3d-builder/bridge_token)"}

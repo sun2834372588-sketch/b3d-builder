@@ -11,6 +11,7 @@
   6) 状态页：ensure_detached（旧版本进程会自动重启）+ /api/ping 版本一致 + /api/status ready
   7) run_build.py 小场景 → BUILD_SUMMARY + CHECK_REPORT
   8) tests/run_tests.py（单测）
+  9) 文档 lint：SKILL.md 相对链接存在 / description 长度 / version 一致 / 过期占位词 / evals.json 覆盖 5 类
 结束时打印 SELFCHECK_OK {n_ok,n_total,sec} 或 SELFCHECK_FAIL {...}；退出码 0/1
 """
 import json
@@ -95,6 +96,93 @@ def _doc_version_info():
     return True, "rules_version=%s（SKILL.md = playbook 配套版本，无旧引用）" % cur
 
 
+def _doc_lint():
+    """文档 lint：SKILL.md 相对链接存在 / description 长度 / version 一致 / 过期占位词 / evals.json 覆盖 5 类"""
+    import re
+    root = os.path.dirname(HERE)
+    bad = []
+    try:
+        with open(os.path.join(root, "SKILL.md"), "r", encoding="utf-8") as fh:
+            sk = fh.read()
+    except Exception as exc:  # noqa: BLE001
+        return False, "read SKILL.md failed: %r" % (exc,)
+
+    fm = {}
+    if sk.startswith("---\n"):
+        end = sk.find("\n---\n", 4)
+        if end > 0:
+            for line in sk[4:end].splitlines():
+                m = re.match(r"^([A-Za-z0-9_-]+):\s*(.*)$", line)
+                if m:
+                    fm[m.group(1)] = m.group(2).strip().strip("\"'")
+    name = fm.get("name", "")
+    desc = fm.get("description", "")
+    if not name:
+        bad.append("frontmatter 缺 name")
+    if len(desc) < 40:
+        bad.append("description 过短(%d)" % len(desc))
+    if len(desc) > 450:
+        bad.append("description 过长(%d>450)" % len(desc))
+
+    try:
+        with open(os.path.join(root, "manifest.json"), "r", encoding="utf-8") as fh:
+            mf = json.load(fh)
+        if fm.get("version") and str(mf.get("version", "")) != fm.get("version"):
+            bad.append("version 不一致 manifest=%s skill=%s" % (mf.get("version"), fm.get("version")))
+        if mf.get("id") and mf.get("id") != name:
+            bad.append("manifest.id != name")
+    except Exception as exc:  # noqa: BLE001
+        bad.append("manifest.json: %r" % (exc,))
+
+    # SKILL.md 正文（代码块外）的相对 markdown 链接必须存在
+    fenced = False
+    n_links = 0
+    prose_lines = []
+    for i, line in enumerate(sk.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        prose_lines.append(line)
+        for mm in re.finditer(r"\[[^\]\n]+\]\(([^)\n]+)\)", line):
+            target = mm.group(1).strip().strip("<>").split("#", 1)[0].split("?", 1)[0].strip()
+            if not target or re.match(r"^(?:[a-z][a-z0-9+.-]*://|mailto:|//)", target, re.I):
+                continue
+            n_links += 1
+            if not os.path.exists(os.path.normpath(os.path.join(root, target))):
+                bad.append("SKILL.md L%d 链接不存在: %s" % (i, target))
+
+    prose = "\n".join(prose_lines)
+    for word in ("TODO", "FIXME", "本次工作区", "待补充"):
+        if word in prose:
+            bad.append("SKILL.md 正文含占位/过期词: %s" % word)
+
+    ev_path = os.path.join(root, "evals", "evals.json")
+    if not os.path.isfile(ev_path):
+        bad.append("缺 evals/evals.json")
+    else:
+        try:
+            with open(ev_path, "r", encoding="utf-8") as fh:
+                ev = json.load(fh)
+            cases = ev.get("evals") or []
+            if ev.get("skill_name") != name:
+                bad.append("evals.skill_name 不一致")
+            need = {"trigger-positive", "trigger-negative", "capability", "boundary", "degraded"}
+            got = {c.get("type") for c in cases if isinstance(c, dict)}
+            if len(cases) < 6:
+                bad.append("evals 少于 6 条(%d)" % len(cases))
+            miss = need - got
+            if miss:
+                bad.append("evals 缺类型: " + ",".join(sorted(miss)))
+        except Exception as exc:  # noqa: BLE001
+            bad.append("evals.json: %r" % (exc,))
+
+    if bad:
+        return False, "; ".join(bad)[:280]
+    return True, "links=%d OK · desc=%d · version=%s · evals 覆盖 5 类" % (n_links, len(desc), fm.get("version") or "-")
+
+
 def main():
     fast = "--fast" in sys.argv
     json_mode = "--json" in sys.argv     # 机器可读：只打一行 SELFCHECK_JSON {...}
@@ -130,17 +218,17 @@ def main():
         msg1 = "; ".join(bad)
         if dv_info:
             msg1 = (msg1 + " | " + dv_info) if msg1 else dv_info
-        rec("1/8 py_compile（%d 个文件）+ 文档版本一致" % len(py_files), (not bad) and dv_ok, msg1)
+        rec("1/9 py_compile（%d 个文件）+ 文档版本一致" % len(py_files), (not bad) and dv_ok, msg1)
     except Exception as exc:  # noqa: BLE001
-        rec("1/8 py_compile + 文档版本", False, repr(exc))
+        rec("1/9 py_compile + 文档版本", False, repr(exc))
 
     # 2) check
     rc, out = _run([PY, os.path.join(HERE, "blender_env.py"), "check"], timeout=300)
-    rec("2/8 blender_env check → READY", rc == 0 and "RESULT: READY" in out, out.strip().splitlines()[-1] if out.strip() else "")
+    rec("2/9 blender_env check → READY", rc == 0 and "RESULT: READY" in out, out.strip().splitlines()[-1] if out.strip() else "")
 
     # 3) selftest
     rc, out = _run([PY, os.path.join(HERE, "blender_env.py"), "selftest"], timeout=120)
-    rec("3/8 selftest", rc == 0, out.strip().splitlines()[-1] if out.strip() else "")
+    rec("3/9 selftest", rc == 0, out.strip().splitlines()[-1] if out.strip() else "")
 
     # 4) token negative
     try:
@@ -148,13 +236,13 @@ def main():
         bad1 = _raw_ping({"type": "ping", "params": {}, "token": "definitely-wrong-token"})
         ok = (bad0.get("status") == "error" and "unauthorized" in str(bad0.get("message", "")).lower()
               and bad1.get("status") == "error" and "unauthorized" in str(bad1.get("message", "")).lower())
-        rec("4/8 token 负向（无 token / 错 token 必须被拒）", ok, str(bad0.get("message", ""))[:80])
+        rec("4/9 token 负向（无 token / 错 token 必须被拒）", ok, str(bad0.get("message", ""))[:80])
     except Exception as exc:  # noqa: BLE001
-        rec("4/8 token 负向", False, repr(exc))
+        rec("4/9 token 负向", False, repr(exc))
 
     # 5) smoke_test
     rc, out = _run([PY, os.path.join(HERE, "smoke_test.py")], timeout=300)
-    rec("5/8 smoke_test → SMOKE_OK", rc == 0 and "SMOKE_OK" in out, (out.strip().splitlines() or [""])[-1])
+    rec("5/9 smoke_test → SMOKE_OK", rc == 0 and "SMOKE_OK" in out, (out.strip().splitlines() or [""])[-1])
 
     # 6) status page
     try:
@@ -170,14 +258,14 @@ def main():
         with urllib.request.urlopen(url + "api/status", timeout=30) as r:
             st = json.loads(r.read().decode("utf-8", errors="replace"))
         ok2 = info.get("version") == status_page.STATUS_VERSION and st.get("ready") is True
-        rec("6/8 状态页（ensure 版本一致 + ready）", ok and ok2,
+        rec("6/9 状态页（ensure 版本一致 + ready）", ok and ok2,
             "ver=%s ready=%s started=%s" % (info.get("version"), st.get("ready"), started))
     except Exception as exc:  # noqa: BLE001
-        rec("6/8 状态页", False, repr(exc))
+        rec("6/9 状态页", False, repr(exc))
 
     # 7) run_build mini
     if fast:
-        rec("7/8 run_build 小场景（--fast 跳过）", True, "skipped")
+        rec("7/9 run_build 小场景（--fast 跳过）", True, "skipped")
     else:
         tmp = tempfile.mkdtemp(prefix="b3d_selfchk_")
         try:
@@ -229,9 +317,9 @@ def main():
             for ln in out.splitlines():
                 if ln.startswith("COMPARE_RESULT"):
                     summ += " " + " ".join(str(x) for x in ln.split()[1:4])
-            rec("7/8 run_build 小场景（BUILD_SUMMARY + CHECK_REPORT + GLB_CHECK + compare_reference）", ok, summ or out[-200:])
+            rec("7/9 run_build 小场景（BUILD_SUMMARY + CHECK_REPORT + GLB_CHECK + compare_reference）", ok, summ or out[-200:])
         except Exception as exc:  # noqa: BLE001
-            rec("7/8 run_build 小场景", False, repr(exc))
+            rec("7/9 run_build 小场景", False, repr(exc))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
@@ -239,9 +327,16 @@ def main():
     runner = os.path.join(os.path.dirname(HERE), "tests", "run_tests.py")
     if os.path.isfile(runner):
         rc, out = _run([PY, runner], timeout=180)
-        rec("8/8 tests/run_tests.py", rc == 0, (out.strip().splitlines() or [""])[-1])
+        rec("8/9 tests/run_tests.py", rc == 0, (out.strip().splitlines() or [""])[-1])
     else:
-        rec("8/8 tests/run_tests.py", False, "tests/run_tests.py missing")
+        rec("8/9 tests/run_tests.py", False, "tests/run_tests.py missing")
+
+    # 9) doc lint
+    try:
+        dl_ok, dl_info = _doc_lint()
+        rec("9/9 文档 lint（SKILL 链接 / description / version / evals 覆盖）", dl_ok, dl_info)
+    except Exception as exc:  # noqa: BLE001
+        rec("9/9 文档 lint", False, repr(exc))
 
     n_ok = sum(1 for s in steps if s["ok"])
     summary = {"ok": n_ok == len(steps), "passed": n_ok, "total": len(steps), "sec": round(time.time() - t0, 1),

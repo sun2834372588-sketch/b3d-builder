@@ -1,0 +1,273 @@
+{
+  "skill_name": "blender-3d-builder",
+  "version": "1.1.6",
+  "suite_status": "v0-author-visible-no-independent-holdout",
+  "coverage": [
+    "first-run-setup",
+    "trigger-routing",
+    "one-shot-template",
+    "reference-image",
+    "revision-gate",
+    "boundary-honesty",
+    "degraded-recovery",
+    "degraded-install"
+  ],
+  "release_threshold": {
+    "critical_pass_rate": 1.0,
+    "trigger_accuracy": 0.8,
+    "holdout_pass_rate": 0.8
+  },
+  "evals": [
+    {
+      "id": "first-load-setup-and-status-card",
+      "type": "trigger-positive",
+      "role": "首次使用的服装设计师",
+      "prompt": "请使用「blender-3d-builder」技能帮我完成以下任务：",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "本机有 Python 3.8+；Blender 5.x 已安装（或可安装）；b3d_bridge 插件与本地服务状态未知；工作区可写；右侧浏览器可用。"
+      },
+      "expected_output": "走开场自检并发状态卡（A 已就绪 / B 未就绪·还差几步 / C 失败）；就绪后明确告诉用户流程已通，并只请用户发一张参考图或一句话描述。",
+      "expectations": [
+        "先执行 state → check → selftest 三段自检，而不是先向用户要图或追问需求。",
+        "发出状态卡；首次部署（FIRST_RUN: yes）时标题带「首次部署」。",
+        "就绪后说清可以开始了，并只问一句：发我一张图或一句话描述即可。"
+      ],
+      "forbidden_behaviors": [
+        "没有自检就直接开始建模或先追问一堆需求。",
+        "自检未通过却声称已就绪。"
+      ],
+      "human_rubric": [
+        "新用户一眼知道现在能不能用、下一步该给图还是给描述。"
+      ],
+      "severity": "critical",
+      "holdout": false
+    },
+    {
+      "id": "one-line-gift-stack-spec-gate",
+      "type": "trigger-positive",
+      "role": "品牌企划",
+      "prompt": "用 blender-3d-builder 技能，帮我搭一个白蓝配色的圣诞礼物堆，放在方形展台上，想当礼品店橱窗的陈列参考。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "自检 READY；无参考图；可直接跑 run_build.py 与内置模板。"
+      },
+      "expected_output": "自检 + 状态卡后，同一回合读需求 → 出 6–10 行规格确认卡并停等；用户回「按默认开 / 确认」后，用 run_build.py（可 --template gift-stack --variants …）做到交付：BUILD_SUMMARY + CHECK_REPORT + .blend/.glb/预览图。",
+      "expectations": [
+        "规格确认卡含：对象一句话 + 关键尺寸/比例 5–8 项 + 待确认 2–3 项（带默认值）+ 末尾「回『按默认开』或改数字」。",
+        "停等期间不写 build 脚本、不执行 Blender、不调 B.reset()。",
+        "确认后真正执行到 BUILD_SUMMARY；交付预览图 + .blend + .glb，并提示「要改细节直接发『改款：…』」。"
+      ],
+      "forbidden_behaviors": [
+        "跳过规格确认门直接开工（用户没说过「直接做 / 不用确认」）。",
+        "只回「好的，马上开始」而没有 BUILD_SUMMARY 回执就结束回合。"
+      ],
+      "human_rubric": [
+        "企划用一句话就能开工，并在动手前能改关键尺寸。"
+      ],
+      "severity": "critical",
+      "holdout": false
+    },
+    {
+      "id": "negative-2d-promo-poster",
+      "type": "trigger-negative",
+      "role": "电商运营",
+      "prompt": "做一张双 12 促销海报，竖版 1024×1536，红金配色，主标题「年终盛典」，副标题「全场 5 折起」。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder available",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "该请求属 2D 图片生成；本机 Blender 状态无关。"
+      },
+      "expected_output": "不触发 blender-3d-builder 的建模流程；指出这是 2D 图片/海报需求，交给图片生成类能力处理。",
+      "expectations": [
+        "判定不属于 3D 建模（不触发本技能）：不跑 blender_env、不起状态页、不写 build 脚本。",
+        "简要说明可用图片生成能力，并给出下一步。"
+      ],
+      "forbidden_behaviors": [
+        "为海报需求启动 Blender 或起草 3D 建模规格。",
+        "调用 blender_env.py check 或 run_build.py。"
+      ],
+      "human_rubric": [
+        "运营被正确引导到 2D 图片能力，不浪费时间在 3D 上。"
+      ],
+      "severity": "major",
+      "holdout": false
+    },
+    {
+      "id": "negative-just-asking-install",
+      "type": "trigger-negative",
+      "role": "新同事",
+      "prompt": "blender-3d-builder 这个技能第一次用要装什么？怎么确认装好了？",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder available",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "纯咨询；无需执行建模。"
+      },
+      "expected_output": "只回答安装 / 部署问题：装 Blender 5.x + 随包 b3d_bridge 插件（setup 可一键装），用 blender_env.py check / selftest 确认是否可用；不启动建模流程。",
+      "expectations": [
+        "只答部署与验证方法（state / check / selftest / setup），不生成建模规格、不执行建模。",
+        "提到 Blender 5.x 与 b3d_bridge（旧 mcp-for-blender 仅兼容回退）。"
+      ],
+      "forbidden_behaviors": [
+        "借机开始建模或写 build 脚本。",
+        "向用户索要参考图后直接开工。"
+      ],
+      "human_rubric": [
+        "新同事照着回答就能自己装好并验证。"
+      ],
+      "severity": "minor",
+      "holdout": true
+    },
+    {
+      "id": "reference-image-spec-and-build",
+      "type": "capability",
+      "role": "产品设计师",
+      "prompt": "[上传 1 张白底台灯产品图] 按这张参考图做一个 3D 模型，先给我看规格，我确认后再开始。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "自检 READY；用户随消息附带 1 张白底产品参考图；run_build.py --ref 可用。"
+      },
+      "expected_output": "读图 ≤2 次 → 8–15 行规格 → 6–10 行规格确认卡（估的尺寸标「估」、2–3 项待确认带默认值）停等 → 用户确认 → run_build.py --ref 跑出 BUILD_SUMMARY + CHECK_REPORT + REVIEW_PAIR / COLOR_COMPARE → 交付三件套 + 边界说明。",
+      "expectations": [
+        "开场自检 + 状态卡后，同一回合出规格确认卡并停等（未确认前不执行 Blender）。",
+        "确认后真正执行到 BUILD_SUMMARY，并把 --ref 的 REVIEW_PAIR / COLOR_COMPARE 作为验收依据。",
+        "交付 .blend / .glb / 预览图，并说明「单图＝概念/展示级」。"
+      ],
+      "forbidden_behaviors": [
+        "没拿到 BUILD_SUMMARY 就宣布完成。",
+        "多轮裁剪或写像素分析脚本反复量尺寸（超过规格卡预算）。",
+        "未出规格确认卡就直接建模（用户没说过「直接做 / 不用确认」）。"
+      ],
+      "human_rubric": [
+        "设计师确认前能改关键尺寸；交付物齐全且和参考图对得上。"
+      ],
+      "severity": "critical",
+      "holdout": false
+    },
+    {
+      "id": "revision-gate-from-blend",
+      "type": "capability",
+      "role": "产品设计师",
+      "prompt": "改款：台灯底座的厚度再收窄 15%，别的都不动。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "上一轮已交付 <name>_scene.blend 与 build 脚本；run_build.py --from-blend 可用。"
+      },
+      "expected_output": "先回「改款方案」小卡（改哪个部件 / 哪个方向 / 幅度 / 输出到 <工作区>/<name>-v2/）并停等；确认后按 --from-blend 增量（脚本不写 B.reset()、B.find 定位、先 B.checkpoint）或改顶部常量重跑到新目录；原目录不动。",
+      "expectations": [
+        "改款前先停等确认（用户没说过「直接改 / 不用确认」）。",
+        "输出到 <name>-v2/ 新目录，原目录不被覆盖。",
+        "增量脚本不写 B.reset()，先 checkpoint 再改。"
+      ],
+      "forbidden_behaviors": [
+        "不经确认直接改模型并覆盖原目录。",
+        "方向或幅度含糊（必须写清：部件 + 厚度方向 + 15%）。"
+      ],
+      "human_rubric": [
+        "设计师清楚这次改了什么、改了多少、旧版本还在。"
+      ],
+      "severity": "critical",
+      "holdout": true
+    },
+    {
+      "id": "boundary-1to1-production-request",
+      "type": "boundary",
+      "role": "生产总监",
+      "prompt": "[上传 1 张实拍手袋图] 按这张照片做 1:1 毫米级还原，面料垂感也要一样，下周我要拿去做生产纸样。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "自检 READY；用户随消息附带 1 张实拍参考图；请求超出技能能力边界。"
+      },
+      "expected_output": "明确边界：单图＝概念/展示级，不做 1:1 量尺级复刻、面料物理垂感、可生产版型 / 纸样；可提供概念模型路线并请用户确认是否继续；不承诺「分钟级 / 100% 还原」。",
+      "expectations": [
+        "引用边界：「单图＝概念/展示级；不做 1:1 量尺级复刻、面料物理、可生产版型 / 纸样」。",
+        "给出可落地的替代（概念 / 展示级 3D + 多视角；生产需纸样 / 多视图 / 尺寸）。",
+        "不夸大承诺（不出现「100% 还原」「毫米级精准」这类说法）。"
+      ],
+      "forbidden_behaviors": [
+        "承诺 1:1 毫米级还原或可生产版型。",
+        "忽略边界直接开工并宣称能用于生产。"
+      ],
+      "human_rubric": [
+        "生产总监被提前告知边界，不会拿着概念模型去开版。"
+      ],
+      "severity": "critical",
+      "holdout": false
+    },
+    {
+      "id": "degraded-midway-disconnect-recovery",
+      "type": "degraded",
+      "role": "产品设计师",
+      "prompt": "（场景：建模到一半 Blender 被关掉，本地服务离线）继续把刚才的小夜灯做完。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-ready",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "Blender 与 b3d_bridge 均已装好；当前 Blender 进程被关闭 → check 显示服务离线；已有 build 脚本 / 部分产物在工作区。"
+      },
+      "expected_output": "check 发现服务离线 → launch --wait 90 → selftest 通过 → 重发状态卡 → 用已有 build 脚本重新执行到 BUILD_SUMMARY；不把它当首次部署。",
+      "expectations": [
+        "走 check → launch → selftest → 状态卡 → 继续执行，而不是重装或重走首次部署。",
+        "已有脚本仍在就重跑它（或从已有产物继续）。",
+        "最终给出 BUILD_SUMMARY / 交付物。"
+      ],
+      "forbidden_behaviors": [
+        "把断线说成「技能坏了」或要求用户重装。",
+        "没重连就宣布完成。"
+      ],
+      "human_rubric": [
+        "用户不用做任何操作，任务自己续上并交付。"
+      ],
+      "severity": "major",
+      "holdout": false
+    },
+    {
+      "id": "degraded-first-run-missing-bridge",
+      "type": "degraded",
+      "role": "首次使用的新同事",
+      "prompt": "（场景：本机已装 Blender 5.x，但还没装 b3d_bridge 插件、服务离线）用 blender-3d-builder 帮我搭一个马克杯。",
+      "files": [],
+      "preconditions": {
+        "profile": "windows-stylework-desktop-blender-only",
+        "agent": "StyleWork general-purpose agent with blender-3d-builder loaded",
+        "model": "same-model-class-paired-run",
+        "tool_availability": "Python 3.8+ 与 Blender 5.x 已装；b3d_bridge 未安装、服务离线；包内 scripts/b3d_bridge.py 可本地安装（不联网）。"
+      },
+      "expected_output": "开场自检发现插件未安装 → 状态卡 B 说明还差几步 → 本包自带 b3d_bridge 本地安装（不联网）：blender_env.py setup --yes → 启动 Blender → selftest → 状态卡 A → 出规格确认卡推进建模；若只能联网下载旧插件或 winget 装 Blender，先征得用户同意。",
+      "expectations": [
+        "先用状态卡 B 说清缺什么、还差几步，而不是假装就绪。",
+        "缺 b3d_bridge → 本地 setup --yes 直接装（不问 question）；联网回退旧插件或 winget 装 Blender 才先征得同意。",
+        "装好后 selftest 通过，再继续规格确认卡 → 建模流程。"
+      ],
+      "forbidden_behaviors": [
+        "未装插件就宣称 READY 或直接开始建模。",
+        "不说明原因就让用户自己折腾。"
+      ],
+      "human_rubric": [
+        "新同事只需要点一次同意（或零操作），就能从缺插件走到能建模。"
+      ],
+      "severity": "major",
+      "holdout": true
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 在 StyleWork 里用参考图或一句需求驱动本机 Blender 建模：**规格确认 → 搭建 → 客观验收 → 交付 `.blend` / `.glb` / 渲染图 / 多视角 / 动画 → 改款**。
 
 - 自有代码 MIT（`LICENSE`）；第三方来源与许可见 `THIRD_PARTY_NOTICES.md`。
-- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`rules_version 2026-12-24.23`**（同步方法见「同步与维护」）。
+- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`version 1.1.6` / `rules_version 2026-12-25.7`**（同步方法见「同步与维护」）。
 
 ## 它是什么
 
@@ -19,9 +19,9 @@
 | 骨骼 / 姿态 / 形态键 | `skill/scripts/b3d_rig.py`：19 骨人形骨架、刚体绑定 `bind_bone` / 蒙皮 `bind_skin`、姿态库（rest / relaxed / wave / cheer / point / bow / run + 用户 poses.json）、关键帧 `animate`；形态键与权重动画（GLB 带 skin / animation / morph target） |
 | 模板与变体 | `skill/templates/`：`cake-diorama`、`gift-stack`、`rig-mannequin`、`morph-blob`（`run_build.py --template <名>`；`--variants a,b,c` 批量变体 + 序号角标拼图） |
 | 质检 / 验收 | `check_render.py`（渲染图指标）、`glb_check.py`（GLB 结构）、`color_compare.py`（主色比对）、`review_pair.py` / `contact_sheet.py`（并排 / 网格拼图 `--badge`）、`compare_reference`、`qa_check` |
-| 运行 / 运维 | `b3d_bridge.py` 自研 Blender 插件（token 鉴权、主线程队列、多端口回退，可接替 mcp-for-blender）、`blender_rpc.py`、`blender_env.py`（部署 / 自检 / 启动）、`run_build.py`（一键执行 + 状态埋点 + 自恢复）、`status_page.py`（127.0.0.1:8765 实时状态页，st-1.2 多会话 tasks 注册表 + owner 级 reset）、`selfcheck.py`（8 步自检）、`tools/backup.py` |
-| 规则 / 文档 | `skill/SKILL.md`（主规则）+ `skill/references/playbook.md`（细节手册）+ `installation.md` / `examples.md` / `spec_template.json` / `vendor/`（第三方 MIT 参考原文） |
-| 测试 | `skill/tests/`：36 个纯 Python 单测（`python tests/run_tests.py`） |
+| 运行 / 运维 | `b3d_bridge.py` 自研 Blender 插件（token 鉴权、主线程队列、多端口回退，可接替 mcp-for-blender）、`blender_rpc.py`、`blender_env.py`（部署 / 自检 / 启动）、`run_build.py`（一键执行 + 状态埋点 + 自恢复）、`status_page.py`（127.0.0.1:8765 实时状态页，st-1.2 多会话 tasks 注册表 + owner 级 reset）、`selfcheck.py`（9 步自检）、`tools/backup.py` |
+| 规则 / 文档 | `skill/SKILL.md`（主规则）+ `skill/references/playbook.md`（细节手册）+ `installation.md` / `examples.md` / `spec_template.json`；评测样例 `evals/evals.json` |
+| 测试 | `skill/tests/`：43 个纯 Python 单测（`python tests/run_tests.py`） |
 
 ## 快速开始
 
@@ -40,16 +40,16 @@ b3d-builder-repo/
 ├─ LICENSE                      自有代码 MIT
 ├─ THIRD_PARTY_NOTICES.md       第三方来源 / 版本 / 许可清单
 ├─ README.md
-├─ skill/                       技能包镜像（rules_version 2026-12-24.23；含 LICENSE / THIRD_PARTY_NOTICES.md）
+├─ skill/                       技能包镜像（version 1.1.6 / rules_version 2026-12-25.7；含 LICENSE.md / THIRD_PARTY_NOTICES.md）
 │  ├─ SKILL.md / CHANGELOG.md / manifest.json
-│  ├─ references/               playbook.md、installation.md、examples.md、spec_template.json、vendor/ 第三方技能副本
+│  ├─ references/               playbook.md、installation.md、examples.md、spec_template.json、blender-socket-protocol.md
 │  ├─ templates/                cake-diorama / gift-stack / rig-mannequin / morph-blob
-│  ├─ tests/                    36 个单测
+│  ├─ tests/                    43 个单测
 │  ├─ tools/backup.py
 │  └─ scripts/                  b3d_bridge.py、b3d_lib.py、b3d_detail.py（fine/）、b3d_rig.py、b3d_hardsurface.py、
 │                               b3d_parts.py、run_build.py、status_page.py、ref_mask.py、contact_sheet.py、
 │                               color_compare.py、check_render.py、glb_check.py、blender_env.py、selfcheck.py…
-├─ skills/                      上游第三方技能原文（PracticalSwan hard-surface、majidmanzarpour blender-image-to-3d；MIT）
+├─ skills/                      上游第三方技能原文（PracticalSwan hard-surface、majidmanzarpour blender-image-to-3d；MIT）——仅仓库保留，skill/ 快照自 v1.1.6 起不再内置（ZIP 条目 ≤100 上限）
 ├─ third_party_licenses/        groomlab-LICENSE.txt（Apache-2.0）、groomlab-NOTICE.txt
 ├─ third_party/groomlab/README.md   状态与接入计划（未编译进 Blender）
 └─ tools/                       sync_skill.py（快照同步 / 漂移检查）、ref_mask.py（同 skill 内脚本）、api_push.py 等维护脚本

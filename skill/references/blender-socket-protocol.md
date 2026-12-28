@@ -4,22 +4,17 @@
 
 ## 原理
 
-`mcp-for-blender`（原 `blender-mcp`，GitHub：ahujasid/mcp-for-blender，GPL-3.0）由两部分组成：
+本技能包自带自研插件 **`b3d_bridge`**（`scripts/b3d_bridge.py`，随包本地安装、不联网）：在 Blender GUI 内启动一个 TCP socket 服务（默认 `127.0.0.1:9876`，被占时 9877–9880 并写 `~/.blender-3d-builder/bridge_port`），把收到的命令排到主线程执行。请求顶层需带 `token`（`~/.blender-3d-builder/bridge_token`，`blender_rpc.py` 自动读取并附上）。
 
-> 注：本技能默认使用**自研 `b3d_bridge`**（`scripts/b3d_bridge.py`：同协议 + token 鉴权 + 端口协商 9876→9880 + 面板），原 `mcp-for-blender`（`blender_mcp`）仅作兼容回退。下文保留原协议说明。
-
-1. **Blender 插件**（`b3d_bridge`；旧 `blender_mcp` / addon.py 回退）：在 Blender GUI 内启动一个 TCP socket 服务（默认 `127.0.0.1:9876`，被占时 9877–9880 并写 `bridge_port`），把收到的命令排到主线程执行。
-2. **MCP 服务端**（`uvx mcp-for-blender`）：给 MCP 客户端的桥接层。
-
-本技能**直接使用第 1 部分**的 socket 协议（不需要 MCP 客户端，也不打包插件源码）：
+> 兼容回退：旧 **mcp-for-blender**（`blender_mcp`，GitHub：ahujasid/mcp-for-blender，GPL-3.0）由「Blender 插件 + MCP 服务端」组成；仅在 `b3d_bridge` 不可用时才回退（协议一致，但请求不需要 token）。本技能不需要 MCP 客户端，也不打包旧插件源码。
 
 ```
-请求：{"type": "<命令>", "params": {...}}             ← 一条 JSON，UTF-8，直接 sendall
+请求：{"type": "<命令>", "params": {...}, "token": "<b3d_bridge token；旧插件可省>"}
 响应：{"status": "success", "result": {...}}
   或  {"status": "error", "message": "..."}          ← message 常是带 traceback 的 JSON 字符串
 ```
 
-同一个连接可按顺序发多条命令，响应与命令一一对应。发送/接收实现见 `../scripts/blender_rpc.py`。
+同一个连接可按顺序发多条命令，响应与命令一一对应。发送/接收实现见 `../scripts/blender_rpc.py`（自动读 token 并按 `bridge_port` 跟随端口）。
 
 ## 常用命令
 
@@ -30,7 +25,7 @@
 | `get_object_info` | `{"name": "..."}` | 单个对象的变换/材质/尺寸 |
 | `execute_code` | `{"code": "..."}` | 在 Blender 主线程执行 Python；返回捕获到的 stdout；异常返回 `exception_type/message/traceback` |
 | `get_viewport_screenshot` | `{"filepath": "...", "max_size": 1000}` | 视口截图存盘（见下方注意事项） |
-| `export_scene` | `{...}` | 插件自带的导出封装（我们一般在 `execute_code` 里直接 `bpy.ops.export_scene.gltf`） |
+| `export_scene` | `{...}` | 旧 mcp 插件自带封装；b3d_bridge 里直接在 `execute_code` 里用 `bpy.ops.export_scene.gltf` |
 
 `execute_code` 就是本技能的全部生产力：建模、材质、渲染、保存、导出都在一段脚本里完成。
 
@@ -39,7 +34,7 @@
 - 插件偏好里 `auto_start_server` 默认开启：**启动 Blender GUI 后约 1 秒内服务就绪**。
 - 若用户在侧栏面板（**B3D Bridge**）里手动点过 Stop，需要点 **Start** 或重启 Blender 才会恢复。
 - **后台模式（`blender -b`）不会启动服务**（插件主动拒绝）——必须用 GUI 实例。
-- 同一时间只有一个 Blender 能占用 9876 端口。
+- 同一时间只有一个 Blender 能用 9876 端口（被占时 b3d_bridge 自动协商 9877–9880 并写 `bridge_port`）。
 - 只需 Python 标准库；Windows/macOS/Linux 通用。
 
 ## 已验证的行为（Blender 5.3.1，2026-12 实测）
@@ -66,7 +61,8 @@
 
 | 症状 | 可能原因 | 处理 |
 |---|---|---|
-| `ConnectionRefusedError` / WinError 10061 | Blender 没开、服务没起、端口被改 | 启动 Blender GUI，`ping --wait 90`；确认侧栏 MCP for Blender 面板在运行 |
+| `ConnectionRefusedError` / WinError 10061 | Blender 没开、服务没起、端口被改 | 启动 Blender GUI，`ping --wait 90`；确认侧栏「**B3D Bridge**」面板在运行（旧回退：「MCP for Blender」） |
+| 报 token / unauthorized | 请求未带 token 或 token 文件损坏 | `~/.blender-3d-builder/bridge_token` 由插件生成、`blender_rpc.py` 自动读取；删掉该文件重启 Blender 重新生成；看 `~/.blender-3d-builder/bridge.log` |
 | ping 成功，但脚本报 `'NoneType' object has no attribute 'inputs'` | 中文界面按名字找节点失败 | 改按 `bl_idname` 找节点 |
 | `Object 'X' cannot be selected because it is not in View Layer` | 当前文件不是预期场景（用户切换了文件/场景） | 先 `get_scene_info` 重新确认；按当前实际对象写脚本；别动用户文件 |
 | 命令返回 `status: error` 且含 traceback | 建模脚本自身异常 | 读 traceback；常见为空对象、属性名/枚举值在不同版本有差异 → 用 try/except 包可选属性 |
@@ -76,4 +72,5 @@
 
 ## 许可说明
 
-`mcp-for-blender` 为 GPL-3.0。本技能只通过它公开的本地 socket 协议发送 JSON 指令，不复制其源码进技能包。
+- `b3d_bridge`（`scripts/b3d_bridge.py`）为本技能包自有 MIT 代码（见包根 `LICENSE.md`）。
+- 旧 `mcp-for-blender` 为 GPL-3.0：仅作兼容回退，只通过它公开的本地 socket 协议发送 JSON 指令，不复制其源码进技能包。

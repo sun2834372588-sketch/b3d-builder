@@ -1,7 +1,7 @@
 # blender-3d-builder · 细节手册（playbook）
 
 > 主文件 `SKILL.md` 只留“必须做”的短清单；模板、命令、阈值、格式都在这里。
-> 配套版本：`rules_version: 2026-12-24.23`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
+> 配套版本：`rules_version: 2026-12-25.7`（selfcheck 第 1 步会校验这一行与 SKILL.md 顶部一致）。
 
 ## 1. 状态卡模板（普通消息文本，直接按行发）
 
@@ -35,7 +35,7 @@
 配置进度 ████░░░░░░ 2 / 5
 下一步 · ③ 安装 b3d_bridge 插件：本地安装 scripts/b3d_bridge.py → 启用 → 禁用旧 blender_mcp（不联网，约 10 秒）
 ```
-随后用 `question` 卡片给选项：`继续安装` ／ `暂不安装 · 给手动步骤`。
+随后按缺项走：只缺 `b3d_bridge`（Blender 已装）→ 直接 `setup --yes`，不用问；**缺 Blender 本体** → 先问一句「winget 自动装（联网）/ 官网手动装」再装。
 
 **状态卡 C · 安装/启动失败**
 ```
@@ -221,8 +221,9 @@ B.apply_spec({
 
 ## 10. 元维护
 
-- **一键全量自检**：`python <技能目录>/scripts/selfcheck.py` → 必须 `SELFCHECK_OK {...}`；`--json` 只打一行 `SELFCHECK_JSON {"summary":…,"steps":[…]}`（机器可读）；`--fast` 跳过 run_build。8 步：py_compile + **文档版本一致**（SKILL.md `rules_version` = 本页「配套版本」，且两文件里没有旧版本引用）→ check → selftest → **token 负向（无/错 token 必须被拒）** → smoke_test → 状态页（版本一致 + ready）→ run_build 小场景（apply_spec / loft / 中文 text / 多视角 + `GLB_CHECK` + `D.compare_reference` 剪影比对）→ `tests/run_tests.py`
-- **Vendor 参考**：`references/vendor/README.md` 记录了 `hard-surface`、`blender-image-to-3d` 两份 MIT 上游参考的来源/许可/何时读——**只作离线参考，不逐篇读**（占上下文）
+- **一键全量自检**：`python <技能目录>/scripts/selfcheck.py` → 必须 `SELFCHECK_OK {...}`；`--json` 只打一行 `SELFCHECK_JSON {"summary":…,"steps":[…]}`（机器可读）；`--fast` 跳过 run_build。9 步：py_compile + **文档版本一致**（SKILL.md `rules_version` = 本页「配套版本」，且两文件里没有旧版本引用）→ check → selftest → **token 负向（无/错 token 必须被拒）** → smoke_test → 状态页（版本一致 + ready）→ run_build 小场景（apply_spec / loft / 中文 text / 多视角 + `GLB_CHECK` + `D.compare_reference` 剪影比对）→ `tests/run_tests.py` → **文档 lint**（SKILL.md 相对链接存在 / description ≤450 / version 一致 / 占位词 / evals.json 覆盖 5 类）
+- **Vendor 参考（1.1.6 起不再随包）**：原 `references/vendor/`（`hard-surface`、`blender-image-to-3d` 两份 MIT 上游参考，40 条 ZIP 条目）因服务端 ZIP 条目上限（≤100，文件+目录）已移出技能包；来源与许可仍记在 `THIRD_PARTY_NOTICES.md`
+- **发布前校验**：ZIP 条目（文件 + 目录）≤ 100（服务端限制）；当前 73 条 —— 增删文件后先数条目再发布
 - **备份/还原**：`python <技能目录>/tools/backup.py backup [--note "…"]` → `~/.blender-3d-builder/backups/blender-3d-builder-<ts>.zip`；`list` 列出；`restore <zip> --force`（先自动 pre-restore 安全备份再解压）
 - **单测**：`python <技能目录>/tests/run_tests.py`（纯 Python，不依赖 Blender：check_render 阈值/解码、review_pair 拼图、status_page 状态机/多会话/history/sub）
 - 改 `SKILL.md` / playbook 后：bump 顶部 `rules_version`，并在 `CHANGELOG.md` 加一行；改 `status_page.py` 后 `status_page.py restart`（或等 `ensure_detached` 自动发现旧版本重启）

@@ -4,7 +4,7 @@
 所以“任何人可用”需要两样软件到位：Blender 5.x + 自研插件 `b3d_bridge`（`scripts/b3d_bridge.py`，旧 mcp-for-blender / `blender_mcp` 作兼容回退）。
 
 > **2026-12-25 更新**：`python scripts/blender_env.py setup --yes` 会**优先本地安装** `scripts/b3d_bridge.py`（不联网）→ 启用 → 禁用旧 `blender_mcp` → 保存偏好；之后重启 Blender 即由 b3d_bridge 在 `127.0.0.1:9876` 服务。鉴权 token：`~/.blender-3d-builder/bridge_token`（首启自动生成，`blender_rpc.py` 自动读取）；日志：`~/.blender-3d-builder/bridge.log`；侧栏面板：**B3D Bridge**。
-全部步骤不需要 StyleWork 以外的任何账号或 API Key；技能包**不内置**任何第三方源码或解释器。
+全部步骤不需要 StyleWork 以外的任何账号或 API Key；技能包不内置解释器（Blender 与 Python 用本机已有的）；随包自带自研插件 `b3d_bridge`，第三方 MIT 子集与许可见 `THIRD_PARTY_NOTICES.md`。
 
 ## 零、最省事：让技能自己做“首次部署”（推荐）
 
@@ -19,12 +19,14 @@ python scripts/blender_env.py setup
 | 步骤 | 做什么 | 缺失时怎么办 |
 |---|---|---|
 | 1/5 Python | 检查版本 ≥ 3.8 | — |
-| 2/5 Blender | 自动找 Blender（`BLENDER_EXE` → PATH → 常见安装目录） | Windows：可 `winget` 自动安装 `BlenderFoundation.Blender`；或给官网链接 https://www.blender.org/download/ 装好后重测 |
+| 2/5 Blender | 自动找 Blender（`BLENDER_EXE` → PATH → 常见安装目录） | Windows：先经用户同意后可 `winget` 自动安装 `BlenderFoundation.Blender`；或给官网链接 https://www.blender.org/download/ 装好后重测 |
 | 3/5 b3d_bridge 插件 | 检查已安装且已启用 | ①（默认）本地安装 `scripts/b3d_bridge.py` → `addon_enable('b3d_bridge')` → `addon_disable('blender_mcp')` → 保存偏好（不联网）；仅当找不到本地文件时才回退下载官方 addon.py；② 手动：`Install from Disk…` 选 `scripts/b3d_bridge.py` |
-| 4/5 本地服务 | 启动 Blender GUI，等 `127.0.0.1:9876` 就绪 | 只开一个 Blender；手动停过服务就在侧栏点 Start MCP Server |
+| 4/5 本地服务 | 启动 Blender GUI，等 `127.0.0.1:9876` 就绪 | 只开一个 Blender；手动停过服务就在侧栏「**B3D Bridge**」面板点 **Start**（或重启 Blender） |
 | 5/5 连通性测试 | `ping` + 一次 `execute_code` 往返（回执：Blender 版本 / 当前场景 / 对象数） | 按提示看 `blender-socket-protocol.md` 排障表 |
 
 结尾出现 `SETUP RESULT: READY ✔` 即部署完成。无人值守可加 `--yes`（每步取默认选项）。
+
+> 没装 Blender 时先别直接 `setup --yes`：先问用户一句「winget 自动安装（联网、下载较大、几分钟）还是官网手动装」，同意后再跑——Blender 缺失时 `--yes` 会调用 winget 安装并自动接受其协议。
 
 **之后每次用前只跑自检**：
 
@@ -39,8 +41,8 @@ python scripts/blender_env.py selftest   # 单独重测连通性
 > 之后**每次新会话** `state` 返回 `FIRST_RUN: no`，技能直接进入建模流程、不再重复首次部署；
 > 想重做首次部署（换机器 / 清理后）可以运行 `state --reset`。
 
-> 说明：插件下载地址可用环境变量 `BLENDER_MCP_ADDON_URL` 指向内部镜像；下载内容来自官方仓库
-> `ahujasid/mcp-for-blender` 的 `addon.py`（GPL-3.0），在“安装时”获取，不随技能包分发。
+> 主路径是随包自带的 **b3d_bridge**（本地安装，不联网）。只有回退到旧插件 mcp-for-blender 时才联网获取官方 `addon.py`
+>（可用环境变量 `BLENDER_MCP_ADDON_URL` 指向内部镜像；该源码为 GPL-3.0，在“安装时”获取，不随技能包分发）。
 
 ## 一、手动四步（向导不可用/离线时照做）
 
@@ -52,15 +54,15 @@ python scripts/blender_env.py selftest   # 单独重测连通性
 - Linux：包管理器或官方 tar 包
 - 装完先打开一次 GUI，确认能进主界面再关掉
 
-### 2. 安装 mcp-for-blender 插件（三选一）
+### 2. 安装插件 b3d_bridge（随包自带，优先本地）
 
 | 方式 | 做法 | 适合 |
 |---|---|---|
-| A. uvx 一键装（推荐） | 先装 uv（Windows：`winget install --id=astral-sh.uv -e`；macOS：`brew install uv`；其他见 uv 官网），然后执行 `uvx mcp-for-blender install-addon` | 大多数人 |
-| B. 手动装 addon.py | 打开 GitHub 仓库 `ahujasid/mcp-for-blender` → 下载仓库 → Blender：`Edit → Preferences → Add-ons → Install from Disk…` → 选仓库根目录的 `addon.py` → 勾选启用 | 公司网络装不了 uv / 想自己控制版本 |
-| C. 整包 setup | `uvx mcp-for-blender setup`：会顺带配置 Claude/Codex 等 MCP 客户端 | 顺带想用 MCP 客户端的人（本技能不需要） |
+| A. 向导一键装（推荐） | `python scripts/blender_env.py setup --yes`：本地安装 `scripts/b3d_bridge.py` → 启用 → 禁用旧 `blender_mcp` → 保存偏好（不联网） | 大多数人 |
+| B. 手动装 b3d_bridge | Blender：`Edit → Preferences → Add-ons → Install from Disk…` → 选 `<技能目录>/scripts/b3d_bridge.py` → 勾选启用「B3D Bridge」→ 重启 Blender | 想自己控制 / 向导不可用 |
+| C. 兼容回退（旧 mcp-for-blender） | 仅当 b3d_bridge 无法使用时：`uvx mcp-for-blender install-addon`，或下载仓库 addon.py 手动安装 | 旧环境兼容 |
 
-> 本技能只走插件的本地 socket 服务，**不需要**任何 MCP 客户端，也**不要**把 `mcp-for-blender` 的源码拷进技能包（其许可为 GPL-3.0）。
+> 本技能只走本地 socket 服务，**不需要**任何 MCP 客户端；旧 mcp-for-blender 为 GPL-3.0，**不要**把它拷进技能包。
 
 ### 3. 把技能包放好
 
@@ -91,18 +93,19 @@ python <技能目录>/scripts/blender_env.py launch --wait 90
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `check` 报 Blender 未找到 | 没装 / 装在非默认目录 | 安装 Blender 5.x；或设 `BLENDER_EXE` 指向 `blender.exe` |
-| 插件显示 `not installed` | 没装插件，或装在别的 Blender 版本上 | 按上面方式 A/B 重新安装到当前 Blender；装完重启 Blender |
-| 插件显示 `installed but not enabled` | 已安装未勾选 | Blender：Edit → Preferences → Add-ons → 勾选 “MCP for Blender / Interface: MCP for Blender” |
-| 插件 OK，但服务 `online=False` | Blender 没开；或用 `blender -b` 开的；或手动点过 Stop | `blender_env.py launch`；若手动停过：3D 视图按 `N` → MCP for Blender 标签 → **Start MCP Server**；重启 Blender 也行 |
+| 插件显示 `not installed` | 没装插件，或装在别的 Blender 版本上 | 跑 `python scripts/blender_env.py setup --yes` 本地装 `scripts/b3d_bridge.py`；或按上面第 2 步 B 手动装；装完重启 Blender |
+| 插件显示 `installed but not enabled` | 已安装未勾选 | Blender：Edit → Preferences → Add-ons → 勾选「**B3D Bridge**」（旧回退插件为 “MCP for Blender”） |
+| 插件 OK，但服务 `online=False` | Blender 没开；或用 `blender -b` 开的；或手动点过 Stop | `blender_env.py launch`；若手动停过：3D 视图按 `N` → 「**B3D Bridge**」标签 → **Start**（旧回退：「MCP for Blender」→ Start MCP Server）；重启 Blender 也行 |
+| 报 token / unauthorized 之类的错误 | 请求没带 token 或 token 文件损坏 | `~/.blender-3d-builder/bridge_token` 由插件自动生成、`blender_rpc.py` 自动读取；删掉该文件后重启 Blender 会重新生成；仍失败看 `~/.blender-3d-builder/bridge.log` |
 | 端口被占 / 两个 Blender | 9876 端口同一时间只能一个 Blender 占 | 只开一个 Blender 实例 |
 | 换机器后 `ping` 超时 | 防火墙/安全软件拦本地回环 | 放行本机 127.0.0.1:9876（仅本机，不需要对外网开放） |
 | 中文界面下建模脚本报节点为 None | 节点名被本地化 | 这是技能里已写明的规则：按 `bl_idname` 找节点（见 `modeling-recipes.md`） |
 
 ## 三、首次跑通建议（3 分钟）
 
-1. `python scripts/blender_env.py check` → 应显示 READY（先 `launch` 过）
+1. 先 `python scripts/blender_env.py setup --yes`（或 `launch --wait 90`），再 `check` → 应显示 READY
 2. `python scripts/blender_rpc.py ping` → `{"status": "success", "result": {"pong": true}}`
-3. 让 AI 按 “SKILL.md 第 3 步” 发一段建模脚本（或直接说：“用 blender-3d-builder 技能搭一个 3D 小人”）
+3. 让 AI 按 SKILL.md「工作流程 第 4 步」写 `build_<name>.py` 并用 `run_build.py` 跑（或直接说：“用 blender-3d-builder 技能搭一个 3D 小人”）
 4. 看输出目录里的 `<name>_preview.png / .blend / .glb` 是否生成
 
 如仍有问题：看 [连接协议与排障](blender-socket-protocol.md) 的排障表。

@@ -6,9 +6,9 @@
 
 | 组件 | 来源 | 许可 | 收取版本 / 日期 | 本仓库位置 |
 |---|---|---|---|---|
-| EL4CTEO/blender-skills 的 10 个脚本 + 共享 `_bpyx.py` | https://github.com/EL4CTEO/blender-skills | **MIT**（许可文本：`skill/scripts/fine/LICENSE`） | main @ 2026-12-22，commit `04fbfe6f4e93a9c9df623144e4ba64e43645a58b`（拉取 2026-12-24） | `skill/scripts/fine/`：`_bpyx.py`、`apply_stack.py`、`auto_retopo.py`、`bake_maps.py`、`camera_frame.py`、`gn_builder.py`、`qa_check.py`、`smart_material.py`、`texel_density.py`、`turntable.py`、`uv_pack.py` |
-| PracticalSwan/Agentic-Skills — `hard-surface` 技能（SKILL.md + references/） | https://github.com/PracticalSwan/Agentic-Skills （front-matter author: https://github.com/arjun988） | **MIT**（`skills/hard-surface/LICENSE`） | main @ 2026-12-14，commit `e6ef69b22da3c299ab7cec254b5162d78bb6ca17`，拉取 2026-12-24；版本 v2.1 | `skills/hard-surface/`；技能包内副本 `skill/references/vendor/hard-surface/`；改编后的 build 约定并入 `skill/SKILL.md`「硬表面 build 约定」 |
-| majidmanzarpour/blender-game-skills — `blender-image-to-3d` 技能（SKILL.md + scripts/references/assets/evals） | https://github.com/majidmanzarpour/blender-game-skills | **MIT**（`skills/LICENSE.upstream`） | main @ 2026-12-03，commit `f5a1a73aad4a75911185df76dcafd60b1a506c6d`，拉取 2026-12-24 | `skills/blender-image-to-3d/`；技能包内副本 `skill/references/vendor/blender-image-to-3d/` |
+| EL4CTEO/blender-skills 的 10 个脚本 + 共享 `_bpyx.py` | https://github.com/EL4CTEO/blender-skills | **MIT**（许可文本：`skill/scripts/fine/LICENSE.md`） | main @ 2026-12-22，commit `04fbfe6f4e93a9c9df623144e4ba64e43645a58b`（拉取 2026-12-24） | `skill/scripts/fine/`：`_bpyx.py`、`apply_stack.py`、`auto_retopo.py`、`bake_maps.py`、`camera_frame.py`、`gn_builder.py`、`qa_check.py`、`smart_material.py`、`texel_density.py`、`turntable.py`、`uv_pack.py` |
+| PracticalSwan/Agentic-Skills — `hard-surface` 技能（SKILL.md + references/） | https://github.com/PracticalSwan/Agentic-Skills （front-matter author: https://github.com/arjun988） | **MIT**（`skills/hard-surface/LICENSE`） | main @ 2026-12-14，commit `e6ef69b22da3c299ab7cec254b5162d78bb6ca17`，拉取 2026-12-24；版本 v2.1 | `skills/hard-surface/`（仓库保留上游原文；`skill/` 快照内副本已于 v1.1.6 移出）；改编后的 build 约定并入 `skill/SKILL.md`「硬表面 build 约定」 |
+| majidmanzarpour/blender-game-skills — `blender-image-to-3d` 技能（SKILL.md + scripts/references/assets/evals） | https://github.com/majidmanzarpour/blender-game-skills | **MIT**（`skills/LICENSE.upstream`） | main @ 2026-12-03，commit `f5a1a73aad4a75911185df76dcafd60b1a506c6d`，拉取 2026-12-24 | `skills/blender-image-to-3d/`（仓库保留上游原文；`skill/` 快照内副本已于 v1.1.6 移出） |
 
 ## 2. 已登记、待（或可选）接入
 
