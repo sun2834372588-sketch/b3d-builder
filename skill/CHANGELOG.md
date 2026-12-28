@@ -1,5 +1,11 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-25.10  （新增反馈渠道：技能包问题加 QQ 198038087）
+- `SKILL.md` 末尾新增「## 反馈」小节：遇到技能包的问题（装不上 / 跑报错 / 规则不对）→ 加 QQ 198038087 反馈
+- `SKILL.md` §6 交付：交付语末尾带一句「遇到技能包的问题，加 QQ 198038087 反馈」
+- 版本：`version: 1.1.9`（SKILL.md / manifest.json / evals）；`rules_version 2026-12-25.10`（SKILL.md = playbook 配套版本）
+- 校验：validate_draft draft / v0 pass（0 错 0 警）；selfcheck 9/9 SELFCHECK_OK（version=1.1.9）；已同步草稿与导出 ZIP；企业版已更新发布 1.1.9
+
 ## rules_version 2026-12-25.9  （构建版数硬上限：最多 3 版，之后必须交付）
 - 现象：2026-12-28 手表任务在同一目录连跑 5 版（v1–v5）才交付，迭代过多
 - 改动：`SKILL.md` §5 标题改为「验收 → 修正循环（硬上限：最多构建 3 版，到 3 版必须交付）」+ 硬指标新增「构建版数硬上限 3」；`references/playbook.md` §7 新增「构建版数硬上限（最多 3 版，之后必须交付）」、改款 §4 与规格卡预算 §6 同步

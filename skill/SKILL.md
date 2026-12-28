@@ -1,10 +1,10 @@
 ---
 name: blender-3d-builder
-version: 1.1.8
+version: 1.1.9
 description: 在 Blender 里把参考图或一句话变成可编辑 3D 模型：规格确认 → 自动建模 → 质检 → 交付 .blend / .glb / 预览多视角图 / 转台动画 / 骨骼绑定与形态键动画；内置 4 套参数化模板、批量变体与「改款：…」二次精修。当用户说「用 Blender 搭一个 3D / 建模」「按这张图做个 3D 文件」「给产品/配饰/手办搭个模型」「这个 3D 改一下 / 加个转台 / 绑骨 / 形态键」，或只选中本技能时使用（英文：Blender 3D model / photo to 3D）；只要 2D 图或视频、服装试穿换装、只问安装或要生产纸样/面料物理的不使用。⚠️ 需 Windows 本机（macOS/Linux 未验证）；首次使用自动检测，按指引安装 Blender 5.x 与随包 b3d_bridge 插件（winget 或官网，联网前先征得同意），之后离线运行；装不了 Blender 的机器用不了。
 ---
 
-> **rules_version: 2026-12-25.9** — 回合开始若拿到的规则版本与上次读到的不一致（或用户说技能更新过 / 重装过）→ 立刻重读本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）；一致 → 直接照本文件执行，不用每回合重读。
+> **rules_version: 2026-12-25.10** — 回合开始若拿到的规则版本与上次读到的不一致（或用户说技能更新过 / 重装过）→ 立刻重读本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）；一致 → 直接照本文件执行，不用每回合重读。
 
 # 3D 建模全托管技能包
 
@@ -114,6 +114,7 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
 ### 6. 交付
 - `file_upload` 预览图并内嵌；列出 `.blend` / `.png`（含 `_vN`）/ `.glb` / `_package.zip` / `_view_*.png`
 - 边界一句（GLB 只含网格 + 材质）+ 1–2 个下一步 + 一句「要改细节直接发『改款：…』」
+- 交付语末尾带一句：**遇到技能包的问题，加 QQ 198038087 反馈**
 - 收尾：`python <技能目录>/scripts/status_page.py reset`（**只清自己会话**的任务；别的会话正在跑的任务会自动顶上来；要全清才加 `--all`）
 
 ### 硬指标（防上下文触顶；详见 playbook §6）
@@ -232,3 +233,7 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
 - [references/modeling-recipes.md](references/modeling-recipes.md)——代码配方与常见问题速查
 - [references/installation.md](references/installation.md) · [references/blender-socket-protocol.md](references/blender-socket-protocol.md) · [references/examples.md](references/examples.md)
 - [CHANGELOG.md](CHANGELOG.md)——版本记录
+
+## 反馈
+
+- 遇到技能包的问题（装不上 / 跑报错 / 规则不对）：加 QQ **198038087** 反馈。

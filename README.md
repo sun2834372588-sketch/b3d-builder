@@ -3,7 +3,7 @@
 在 StyleWork 里用参考图或一句需求驱动本机 Blender 建模：**规格确认 → 搭建 → 客观验收 → 交付 `.blend` / `.glb` / 渲染图 / 多视角 / 动画 → 改款**。
 
 - 自有代码 MIT（`LICENSE`）；第三方来源与许可见 `THIRD_PARTY_NOTICES.md`。
-- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`version 1.1.8` / `rules_version 2026-12-25.9`**（同步方法见「同步与维护」）。
+- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`version 1.1.9` / `rules_version 2026-12-25.10`**（同步方法见「同步与维护」）。
 
 ## 它是什么
 
@@ -40,7 +40,7 @@ b3d-builder-repo/
 ├─ LICENSE                      自有代码 MIT
 ├─ THIRD_PARTY_NOTICES.md       第三方来源 / 版本 / 许可清单
 ├─ README.md
-├─ skill/                       技能包镜像（version 1.1.8 / rules_version 2026-12-25.9；含 LICENSE.md / THIRD_PARTY_NOTICES.md）
+├─ skill/                       技能包镜像（version 1.1.9 / rules_version 2026-12-25.10；含 LICENSE.md / THIRD_PARTY_NOTICES.md）
 │  ├─ SKILL.md / CHANGELOG.md / manifest.json
 │  ├─ references/               playbook.md、installation.md、examples.md、spec_template.json、blender-socket-protocol.md
 │  ├─ templates/                cake-diorama / gift-stack / rig-mannequin / morph-blob
@@ -109,3 +109,7 @@ python tools/sync_skill.py           # 同步并打印 ADDED / CHANGED / REMOVED
 
 - 自有代码：MIT（根 `LICENSE`；`skill/LICENSE` 同源）。
 - 第三方：MIT（EL4CTEO、PracticalSwan、majidmanzarpour、TripoSR 仅登记）、Apache-2.0（GroomLab 已登记未接入）；详见 `THIRD_PARTY_NOTICES.md` 与 `third_party_licenses/`。
+
+## 反馈
+
+遇到技能包的问题（装不上 / 跑报错 / 规则不对）：加 QQ **198038087** 反馈。
