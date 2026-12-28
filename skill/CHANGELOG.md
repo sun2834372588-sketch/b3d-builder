@@ -1,5 +1,18 @@
 # CHANGELOG · blender-3d-builder
 
+## rules_version 2026-12-25.9  （构建版数硬上限：最多 3 版，之后必须交付）
+- 现象：2026-12-28 手表任务在同一目录连跑 5 版（v1–v5）才交付，迭代过多
+- 改动：`SKILL.md` §5 标题改为「验收 → 修正循环（硬上限：最多构建 3 版，到 3 版必须交付）」+ 硬指标新增「构建版数硬上限 3」；`references/playbook.md` §7 新增「构建版数硬上限（最多 3 版，之后必须交付）」、改款 §4 与规格卡预算 §6 同步
+- 规则：计数 = `<out_dir>/<name>_preview_vN.png` 的最大 N（= 日志 `vN`）；N=3 → 不许再跑 `run_build.py`，直接进 §6 交付（CHECK pass/warn/fail 都一样），没解决的写进「已知小瑕疵」；不许换目录 / 改名 / 删 `_preview_v*.png` 绕开；用户明确说「改款：…」「再来一版」→ 走改款流程（`<name>-v2/` 新目录，预算重新从 v1 计 1–3）
+- 版本：`version: 1.1.8`（SKILL.md / manifest.json / evals）；`rules_version 2026-12-25.9`（SKILL.md = playbook 配套版本）
+- 校验：validate_draft draft / v0 pass（0 错 0 警）；selfcheck 9/9 SELFCHECK_OK（version=1.1.8）；已同步草稿、ZIP 与 1.12.4 安装副本
+
+## rules_version 2026-12-25.8  （状态页自动打开：stylework_browser 改为参数式调用）
+- 原因：桌面端 1.12.4 起内置浏览器工具 `stylework_browser` 的入参变成 `{action, url, ref, tabId}`（`action`: list / open / select / navigate / …），旧写法（`list` / `select` / `open` 子命令）对不上 → 开场没能自动打开右侧状态页
+- 改动：`SKILL.md` 开场第 1 步 + 元维护、`references/playbook.md` §3 改为参数式示例：`{"action":"list"}` → `{"action":"select","tabId":"<id>"}` 或 `{"action":"open","url":"http://127.0.0.1:8765/"}`；写明「开场第一件事必须自动打开，别等用户来问」+ 工具不可用时贴地址兜底
+- 版本：`version: 1.1.7`（SKILL.md / manifest.json / evals）；`rules_version 2026-12-25.8`（SKILL.md = playbook 配套版本）
+- 校验：validate_draft draft / v0 pass（0 错 0 警）；selfcheck 9/9 SELFCHECK_OK（version=1.1.7）；已同步草稿、ZIP 与 1.12.4 安装副本
+
 ## rules_version 2026-12-25.7  （发布前校验根因修复：ZIP 条目超 100 上限 → 移出 vendor 参考副本）
 - 根因（实测）：服务端「发布前校验」在创建发布尝试时限制 **ZIP 条目总数（文件 + 目录）≤ 100**（探测：100 通过、101 报 `Too many ZIP entries`）；1.1.3–1.1.5 的包为 93 文件 + 20 目录 = **113 条**，所以「公开到企业」每次都在这一步被拒（errorCode `PUBLICATION_PRECHECK_FAILED`，桌面端只显示通用文案「Skill 包未通过发布前校验…」）。本地 `validate_draft` / `selfcheck` 与服务端 `publish/validate` 接口都不查条目数，只有创建发布尝试才查——这是之前一直定位不到的原因
 - 处置：移除 `references/vendor/`（`hard-surface`、`blender-image-to-3d` 两份第三方 MIT 参考副本：31 文件 + 9 目录 = 40 条）→ 现 **62 文件 + 11 目录 = 73 条**（余 27 条）；`SKILL.md` 资源清单删掉 vendor 链接；playbook 元维护注明「不再随包」；`THIRD_PARTY_NOTICES.md` 标注两份随包副本已于 v1.1.6 移除（上游来源与许可仍列）

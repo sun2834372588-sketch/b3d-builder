@@ -1,10 +1,10 @@
 ---
 name: blender-3d-builder
-version: 1.1.6
+version: 1.1.8
 description: 在 Blender 里把参考图或一句话变成可编辑 3D 模型：规格确认 → 自动建模 → 质检 → 交付 .blend / .glb / 预览多视角图 / 转台动画 / 骨骼绑定与形态键动画；内置 4 套参数化模板、批量变体与「改款：…」二次精修。当用户说「用 Blender 搭一个 3D / 建模」「按这张图做个 3D 文件」「给产品/配饰/手办搭个模型」「这个 3D 改一下 / 加个转台 / 绑骨 / 形态键」，或只选中本技能时使用（英文：Blender 3D model / photo to 3D）；只要 2D 图或视频、服装试穿换装、只问安装或要生产纸样/面料物理的不使用。⚠️ 需 Windows 本机（macOS/Linux 未验证）；首次使用自动检测，按指引安装 Blender 5.x 与随包 b3d_bridge 插件（winget 或官网，联网前先征得同意），之后离线运行；装不了 Blender 的机器用不了。
 ---
 
-> **rules_version: 2026-12-25.7** — 回合开始若拿到的规则版本与上次读到的不一致（或用户说技能更新过 / 重装过）→ 立刻重读本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）；一致 → 直接照本文件执行，不用每回合重读。
+> **rules_version: 2026-12-25.9** — 回合开始若拿到的规则版本与上次读到的不一致（或用户说技能更新过 / 重装过）→ 立刻重读本文件 + `references/playbook.md` 重载规则（旧会话也能吃到新规则）；一致 → 直接照本文件执行，不用每回合重读。
 
 # 3D 建模全托管技能包
 
@@ -40,8 +40,8 @@ description: 在 Blender 里把参考图或一句话变成可编辑 3D 模型：
 
 ## 开场（每次会话按顺序做，别等用户问）
 
-1. **右侧状态页**：`python <技能目录>/scripts/status_page.py serve --detach` → `stylework_browser` → `list` → 已有 8765 的 tab 就 `select`，没有就 `open` → `http://127.0.0.1:8765/`。
-   之后每个进度节点 `set` 完都再 `select` 一次（用户切去「产物 / 图片 / 文件」也要切回「浏览器」）。打不开就算了，继续往下。细节看 playbook §3。
+1. **右侧状态页（开场第一件事，必须自己自动打开，别等用户来问）**：`python <技能目录>/scripts/status_page.py serve --detach` → 调内置浏览器工具 `stylework_browser`：先 `{"action":"list"}` 看有没有 8765 的页 → 有就 `{"action":"select","tabId":"<id>"}`，没有就 `{"action":"open","url":"http://127.0.0.1:8765/"}`。
+   之后每个进度节点 `set` 完都再 `select` 一次（用户切去「产物 / 图片 / 文件」也要切回「浏览器」）。工具报错 / 没有这个工具 → 在回复里贴 `http://127.0.0.1:8765/` 并说明粘到右侧地址栏，别装作已打开。细节看 playbook §3。
 2. **本地协作信箱（可选）**：仅当本机存在 `~/.agent-mailbox`：`python <技能目录>/scripts/mailbox.py inbox --agent stylework --json` → 有未读留言（看 `from`）就处理并 `send --from stylework --to <对方> --type answer --reply-to <ID> --text-file <FILE>` 回复 → `ack --agent stylework --id <ID>`；没有信箱目录或没有未读就跳过（空目录返回 `[]`）。目录可用 `AGENT_MAILBOX_DIR` 改，历史用 `mailbox.py history`。
 3. **自检三段**：`state` → `check` → 四行全 PASS 再 `selftest`：
 
@@ -102,11 +102,14 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
 
 > **硬性：本轮必须写出脚本并真正执行到 `BUILD_SUMMARY` 回执；只回“开始搭建 / 马上做” = 未执行。**
 
-### 5. 验收 → 修正循环（1–3 轮）
+### 5. 验收 → 修正循环（**硬上限：最多构建 3 版，到 3 版必须交付**）
+- **先数版数再决定改不改**：同一输出目录里 `<name>_preview_vN.png` 的最大 N（= `BUILD_SUMMARY` 日志里的 `vN`）= 已构建版数；**N=3 → 禁止再跑 `run_build.py`**，不管 CHECK pass/warn/fail 都直接进第 6 步交付（没解决的写进「已知小瑕疵」一句）
 - 看 `CHECK_REPORT` 数字（`verdict: pass/warn/fail` 与 hints）+ 看图（多模态）
 - 有参考图：加 `--ref <参考图>`（自动出并排拼图 `REVIEW_PAIR` + 主色分 `COLOR_COMPARE`，≥0.5 为宜）或手动 `review_pair.py`，再按 playbook §7 的 4 问问卷逐项核对
 - 评审结论留档：`status_page.py set --review '{"verdict":"可交付","missing":[...]}'`
-- 一次改完 → 重跑整份（每轮 `B.reset()`）；只改局部时走 `--from-blend` 增量
+- 一次改完 → 重跑整份（每轮 `B.reset()`；**每次重跑 = vN+1，占 1 版预算**）；只改局部时走 `--from-blend` 增量
+- 预算怎么花：v1 先出轮廓 → 不过，v2 只修最关键（轮廓 / 比例 / 穿模 / 发黑）→ 仍不过，v3 最后修一次 → 交付；**不许换目录 / 改名 / 删 `_preview_v*.png` 绕开上限**
+- 例外：用户明确说「改款：…」「再来一版」「继续改」→ 走改款流程（新目录 `<name>-v2/`，预算重新从 v1 计 1–3）
 
 ### 6. 交付
 - `file_upload` 预览图并内嵌；列出 `.blend` / `.png`（含 `_vN`）/ `.glb` / `_package.zip` / `_view_*.png`
@@ -115,6 +118,7 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
 
 ### 硬指标（防上下文触顶；详见 playbook §6）
 - 场景脚本 ≤ 150 行；**单次写文件 ≤ 120 行**；复杂场景先出 **V1 最小可跑版**（≤120 行）→ 出图 → V2 用 `edit` 分批加细节（每批 ≤100 行）
+- **构建版数硬上限 3**：同一 out-dir 里 `<name>_preview_vN.png` 最大 N=3 → 立即停手进第 6 步交付（不再第 4 次 `run_build.py`）；还不过就把没解决的写进「已知小瑕疵」一句 + 下一步建议
 - 思考只写 1–3 句计划，不做坐标推导、不复述清单
 - 公共库：`scripts/b3d_lib.py`（几何 box/cyl/cone/sphere/torus/limb/tube · `loft` · `prism` · `text` 中文自动字体 · `place_group` · `around` 环阵 · `grid` 窗格 · 材质 `material`/`preset_materials()`/`image_material` · 灯光相机 `studio_lights`/`frame_scene`/`camera_at` · 规格驱动 `apply_spec`（含 loft）· 细进度 `stage()`/`progress()` · 收尾 `finish`（多视角/版本图/README/zip/状态埋点）· `render_views` · 增量 `open_blend`/`find`/`checkpoint`/`import_asset`/`turntable_glb` · 形态键 `add_shape_key`/`animate_shape_key`/`animate_shape_keys`）
 - 骨骼/姿态：`scripts/b3d_rig.py`（`skeleton`/`humanoid_bones`/`bind_bone`/`bind_skin`/`pose`/`apply_pose`/`save_pose`/`list_poses`/`key_pose`/`animate`/`probe`；姿态库 `POSES` + `~/.blender-3d-builder/poses.json`）
@@ -174,7 +178,7 @@ python <技能目录>/scripts/run_build.py build_<name>.py --name <name> \
 **产物与文件**
 - **不覆盖用户文件**：产物只写 `<工作区>/<name>-demo/`；`save_as_mainfile` 前确认路径
 - **一次只跑一个版本**：每轮 `B.reset()` 后整份重跑；`BUILD_SUMMARY` 里 `meshes/materials` 翻倍或出现 `.001` = 孤儿数据没清干净
-- **技能在跑，侧栏就是状态页**：每回合开始 + 每个进度节点 `set` 后，`stylework_browser` → `list` → `select`（或 `open`）；页面报 `ERR_CONNECTION_REFUSED` 就重跑 `serve --detach` 再 `navigate`
+- **技能在跑，侧栏就是状态页**：每回合开始 + 每个进度节点 `set` 后，`stylework_browser` 用参数式调用——`{"action":"list"}` → `{"action":"select","tabId":"<id>"}`（没有 8765 的页就 `{"action":"open","url":"http://127.0.0.1:8765/"}`）；页面报 `ERR_CONNECTION_REFUSED` 就重跑 `serve --detach` 再 `{"action":"navigate","url":"http://127.0.0.1:8765/","tabId":"<id>"}`。旧版子命令写法（`list`/`select`/`open` 单独作参数）在桌面端 1.12.4 起已换成 `action`/`url`/`tabId` 参数
 
 **读图与预算**
 - **读图约定（多图先拼再读）**：同一轮要看 >1 张图（多视角 / 多处特写 / 前后对比）时，先 `python <技能目录>/scripts/contact_sheet.py <out.png> <img1> <img2> … --cols 2 --badge` 拼成一张带序号角标的图，**只读这一张**（角标 1、2、3… 对回参数顺序，从左到右、从上到下）；同一轮并行读图 ≤1 张；单张长边 >1600 px 先缩图；报 `image-relay-busy` → 等 10–30 s 原样重试，别换方案

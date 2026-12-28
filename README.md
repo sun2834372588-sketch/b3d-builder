@@ -3,7 +3,7 @@
 在 StyleWork 里用参考图或一句需求驱动本机 Blender 建模：**规格确认 → 搭建 → 客观验收 → 交付 `.blend` / `.glb` / 渲染图 / 多视角 / 动画 → 改款**。
 
 - 自有代码 MIT（`LICENSE`）；第三方来源与许可见 `THIRD_PARTY_NOTICES.md`。
-- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`version 1.1.6` / `rules_version 2026-12-25.7`**（同步方法见「同步与维护」）。
+- 本仓库 `skill/` 目录 = StyleWork 技能包 `blender-3d-builder` 的镜像快照，当前 **`version 1.1.8` / `rules_version 2026-12-25.9`**（同步方法见「同步与维护」）。
 
 ## 它是什么
 
@@ -40,7 +40,7 @@ b3d-builder-repo/
 ├─ LICENSE                      自有代码 MIT
 ├─ THIRD_PARTY_NOTICES.md       第三方来源 / 版本 / 许可清单
 ├─ README.md
-├─ skill/                       技能包镜像（version 1.1.6 / rules_version 2026-12-25.7；含 LICENSE.md / THIRD_PARTY_NOTICES.md）
+├─ skill/                       技能包镜像（version 1.1.8 / rules_version 2026-12-25.9；含 LICENSE.md / THIRD_PARTY_NOTICES.md）
 │  ├─ SKILL.md / CHANGELOG.md / manifest.json
 │  ├─ references/               playbook.md、installation.md、examples.md、spec_template.json、blender-socket-protocol.md
 │  ├─ templates/                cake-diorama / gift-stack / rig-mannequin / morph-blob

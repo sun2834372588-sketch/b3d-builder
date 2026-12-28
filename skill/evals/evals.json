@@ -1,6 +1,6 @@
 {
   "skill_name": "blender-3d-builder",
-  "version": "1.1.6",
+  "version": "1.1.8",
   "suite_status": "v0-author-visible-no-independent-holdout",
   "coverage": [
     "first-run-setup",
